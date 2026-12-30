@@ -1,0 +1,10 @@
+import { pageMeta } from "@/lib/meta";
+import RecruiterView from "@/views/RecruiterView";
+
+const title = { ar: "ملف مهني سريع", en: "Recruiter profile" };
+const desc = { ar: "ملخص مهني قابل للطباعة لعصام حمود.", en: "A printable one-page profile of Essam Hamood." };
+export const metadata = pageMeta("en", "/recruiter/", title.en, desc.en);
+
+export default function Page() {
+  return <RecruiterView locale="en" />;
+}

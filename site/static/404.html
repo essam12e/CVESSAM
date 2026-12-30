@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>الصفحة غير موجودة — عصام حمود</title>
+<link rel="icon" href="/brand/icon-192.png">
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; margin: 0; }
+  body { min-height: 100svh; display: grid; place-items: center; background: #08090b; color: #f5f4ef; font-family: system-ui, "Segoe UI", Tahoma, sans-serif; text-align: center; padding: 24px; overflow: hidden; }
+  main { display: grid; gap: 22px; justify-items: center; position: relative; z-index: 1; }
+  .n { font-size: clamp(6rem, 24vw, 16rem); font-weight: 800; line-height: 0.9; letter-spacing: -0.04em; color: transparent; -webkit-text-stroke: 1.5px rgba(245,244,239,.35); direction: ltr; }
+  .n span { color: #8257ff; -webkit-text-stroke: 0; display: inline-block; animation: drift 4s ease-in-out infinite; }
+  h1 { font-size: clamp(1.4rem, 3.4vw, 2.4rem); }
+  p { color: rgba(245,244,239,.62); max-width: 34ch; line-height: 1.8; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  a { color: inherit; text-decoration: none; padding: 12px 20px; border-radius: 99px; border: 1px solid rgba(245,244,239,.22); font-weight: 500; transition: background .25s, color .25s; }
+  a:hover, a:focus-visible { background: #f5f4ef; color: #08090b; outline: none; }
+  a.solid { background: #f5f4ef; color: #08090b; }
+  .en { font-size: .85rem; direction: ltr; }
+  .dot { position: fixed; width: 6px; height: 6px; border-radius: 50%; background: #4dc9ff; left: 50%; top: 50%; box-shadow: 0 0 30px #4dc9ff; animation: orbit 9s linear infinite; }
+  @keyframes drift { 50% { transform: translateY(-10px) rotate(-6deg); } }
+  @keyframes orbit { from { transform: rotate(0) translateX(min(40vw, 380px)); } to { transform: rotate(360deg) translateX(min(40vw, 380px)); } }
+  @media (prefers-reduced-motion: reduce) { .n span, .dot { animation: none; } }
+</style>
+</head>
+<body>
+<span class="dot" aria-hidden="true"></span>
+<main>
+  <div class="n" aria-hidden="true">4<span>0</span>4</div>
+  <h1>الفكرة هذي لسه ما انصنعت.</h1>
+  <p>الصفحة اللي تدوّر عليها مو موجودة، أو انتقلت لمكان ثاني.</p>
+  <div class="row">
+    <a class="solid" href="/">ارجع للبداية</a>
+    <a href="/work/">تصفح الأعمال</a>
+  </div>
+  <p class="en">This idea hasn't been made yet. <a href="/en/" style="padding:4px 10px">Go home</a> <a href="/en/work/" style="padding:4px 10px">See the work</a></p>
+</main>
+</body>
+</html>
