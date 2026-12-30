@@ -1,11 +1,12 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
+  <!-- © 2027 عصام حمود — جميع الحقوق محفوظة. يُحظر نسخ أو إعادة إنتاج التصميم أو المحتوى أو الأكواد أو الحركات الأصلية أو إعادة بناء الموقع كليًا أو جزئيًا دون إذن كتابي مسبق. -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>بابلو PABLO — موشن جرافيك وتصميم</title>
   <meta name="description" content="معرض أعمال بابلو: موشن جرافيك، تصميم جرافيك، هويات بصرية ومتاجر إلكترونية." />
-  <meta name="theme-color" content="#0b0b10" />
+  <meta name="theme-color" content="#170504" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="بابلو PABLO" />
   <meta property="og:locale" content="ar_AR" />
@@ -28,434 +29,187 @@
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link
-    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Readex+Pro:wght@400;500;600;700&display=swap"
-    rel="stylesheet"
-  />
+  <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@300..800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
-  <script>
-    (function () {
-      var root = document.documentElement;
-      root.classList.add("js");
-      try { root.dataset.theme = localStorage.getItem("portfolio-theme") || "dark"; } catch (e) { root.dataset.theme = "dark"; }
-    })();
-  </script>
+  <link rel="modulepreload" href="assets/vendor/three.bundle.min.js" />
+  <script>document.documentElement.className = "js";</script>
 </head>
-<body>
-  <!-- PRELOADER: a tiny motion-graphics "render" -->
+<body data-tone="dark">
   <div class="loader" id="loader" aria-hidden="true">
-    <div class="ld-grid"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-
-    <div class="ld-hud ld-hud-top">
-      <span class="ld-rec"><b></b>REC</span>
-      <span>PABLO — MOTION REEL</span>
-      <span>1920 × 1080 · 24 FPS</span>
-    </div>
-
-    <div class="ld-stage">
-      <svg class="ld-path" viewBox="0 0 600 300" preserveAspectRatio="none">
-        <path id="ldCurve" d="M20 250 C 160 250, 180 40, 300 40 S 440 250, 580 250" />
-      </svg>
-      <span class="ld-shape ld-circle"></span>
-      <span class="ld-shape ld-square"></span>
-      <span class="ld-shape ld-tri"></span>
-      <span class="ld-shape ld-ring"></span>
-      <div class="ld-words">
-        <span>MOTION</span>
-        <span>DESIGN</span>
-        <span>ANIMATE</span>
-        <span>بابلو</span>
-      </div>
-      <span class="loader-logo pablo-mask"></span>
-    </div>
-
-    <div class="ld-timeline">
-      <div class="ld-meta">
-        <span class="ld-timecode" id="ldTimecode">00:00:00:00</span>
-        <span class="ld-percent"><b id="ldPercent">0</b>%</span>
-      </div>
-      <div class="ld-track">
-        <span class="ld-ticks"></span>
-        <span class="ld-key" style="--at: 8%"></span>
-        <span class="ld-key" style="--at: 30%"></span>
-        <span class="ld-key" style="--at: 52%"></span>
-        <span class="ld-key" style="--at: 74%"></span>
-        <span class="ld-key" style="--at: 94%"></span>
-        <span class="ld-playhead" id="ldPlayhead"></span>
-      </div>
-    </div>
-
-    <div class="ld-wipes"><i></i><i></i><i></i></div>
+    <div class="iris"></div>
+    <div class="ld"><i class="nuqta"></i><span id="ldNum">0</span></div>
   </div>
 
-  <div class="cursor" id="cursor" aria-hidden="true"><span id="cursorLabel"></span></div>
-  <div class="noise" aria-hidden="true"></div>
-  <div class="glow glow-1" aria-hidden="true"></div>
-  <div class="glow glow-2" aria-hidden="true"></div>
-  <div class="scroll-progress" id="scrollProgress" aria-hidden="true"></div>
+  <canvas id="stage" aria-hidden="true"></canvas>
+  <div class="tip" id="tip" aria-hidden="true"></div>
 
-  <header class="site-header" id="siteHeader">
-    <a href="#hero" class="brand" aria-label="PABLO — Home">
-      <span class="brand-mark pablo-mask"></span>
-      <span class="brand-name" data-i18n="brand">عصام حمود عبده</span>
-    </a>
-
-    <nav class="top-nav" id="topNav">
-      <a href="#about" data-i18n="nav.about">نبذة</a>
-      <a href="#pablo" data-i18n="nav.pablo">بابلو</a>
-      <a href="#lab" data-i18n="nav.lab">المختبر</a>
-      <a href="#services" data-i18n="nav.services">الخدمات</a>
-      <a href="#latest" class="nav-latest"><span data-i18n="nav.work">الأعمال</span><b class="alert-dot js-latest-dot" hidden></b></a>
-      <a href="#experience" data-i18n="nav.experience">الخبرات</a>
-      <a href="#contact" data-i18n="nav.contact">تواصل</a>
-    </nav>
-
-    <div class="header-actions">
-      <button class="icon-btn" id="themeToggle" type="button" aria-label="Toggle theme">
-        <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>
-        <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg>
-      </button>
-      <button class="icon-btn lang-btn" id="langToggle" type="button" aria-label="Toggle language">EN</button>
-      <a class="header-cta magnetic" href="#contact" data-i18n="nav.hire">اطلب تصميمك</a>
-      <button class="icon-btn menu-btn" id="menuToggle" type="button" aria-label="Menu" aria-expanded="false">
-        <span></span><span></span><i class="menu-alert js-latest-flag" hidden></i>
-      </button>
+  <header class="top">
+    <a href="#hero" class="logo" aria-label="PABLO"></a>
+    <div class="top-actions">
+      <button type="button" class="round" id="sound" aria-pressed="false" aria-label="الصوت"><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span></button>
+      <button type="button" class="round" id="langToggle" aria-label="English">EN</button>
+      <a class="pill" href="https://wa.me/966531098278" target="_blank" rel="noreferrer"><span data-i18n="nav.hire">اطلب تصميمك</span></a>
     </div>
   </header>
 
-  <main>
-    <!-- HERO -->
-    <section class="hero" id="hero">
-      <div class="hero-copy">
-        <p class="availability" data-hero>
-          <span class="pulse"></span>
-          <span data-i18n="hero.available">متاح لمشاريع جديدة</span>
-        </p>
-        <h1 class="hero-title">
-          <span class="hero-hello" data-hero data-i18n="hero.hello">مرحبًا، أنا</span>
-          <span class="hero-name" data-i18n="hero.name" data-split>عصام حمود عبده</span>
-        </h1>
-        <p class="hero-role" data-hero>
-          <span data-i18n="hero.rolePrefix">أصمم</span>
-          <span class="rotator" id="rotator" aria-live="polite">هويات بصرية</span>
-        </p>
-        <p class="hero-description" data-hero data-i18n="hero.description">
-          مصمم جرافيك وموشن جرافيك ومنشئ متاجر إلكترونية، أستخدم تقنيات الذكاء الاصطناعي لتحويل الأفكار إلى تجارب بصرية جذابة تصنع فرقًا في حضور علامتك التجارية.
-        </p>
-        <div class="hero-actions" data-hero>
-          <a class="btn btn-primary magnetic" href="#work">
-            <span data-i18n="hero.ctaWork">شاهد أعمالي</span>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>
-          </a>
-          <a class="btn btn-ghost magnetic" href="assets/Essam-Hamood-Abdo-CV.pdf" download="Essam-Hamood-Abdo-CV.pdf">
-            <span data-i18n="hero.ctaCv">تحميل السيرة الذاتية</span>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 20h14"/></svg>
-          </a>
-        </div>
-        <dl class="hero-stats" data-hero>
-          <div>
-            <dt><span class="js-years" data-count-to="6">6</span>+</dt>
-            <dd data-i18n="stats.years">سنوات خبرة</dd>
-          </div>
-          <div>
-            <dt><span class="js-work-count" data-count-to="80">80</span>+</dt>
-            <dd data-i18n="stats.projects">عمل في المعرض</dd>
-          </div>
-          <div>
-            <dt><span class="js-motion-count" data-count-to="49">49</span>+</dt>
-            <dd data-i18n="stats.motion">فيديو موشن جرافيك</dd>
-          </div>
-        </dl>
-      </div>
-
-      <div class="hero-visual">
-        <figure class="portrait" id="portrait">
-          <img src="assets/profile.jpeg" alt="Essam Hamood Abdo" width="1024" height="1536" />
-        </figure>
-        <div class="portrait-caption" data-hero>
-          <span class="tag-dot"></span>
-          <span data-i18n="hero.location">صنعاء، اليمن</span>
-          <span class="caption-sep">/</span>
-          <span>PABLO</span>
-        </div>
-      </div>
-
-      <div class="hero-shapes" aria-hidden="true">
-        <span class="hs hs-ring" data-depth="0.6"></span>
-        <span class="hs hs-plus" data-depth="1.2"></span>
-        <span class="hs hs-square" data-depth="0.9"></span>
-        <span class="hs hs-dot" data-depth="1.6"></span>
-        <svg class="hs hs-curve" data-depth="0.4" viewBox="0 0 200 80"><path d="M4 70 C 60 70, 70 10, 100 10 S 150 70, 196 70"/><circle cx="4" cy="70" r="4"/><circle cx="100" cy="10" r="4"/><circle cx="196" cy="70" r="4"/></svg>
-      </div>
-
-      <a class="scroll-cue" href="#about" aria-label="Scroll">
-        <span></span>
-      </a>
-    </section>
-
-    <!-- MARQUEE -->
-    <div class="marquee" aria-hidden="true">
-      <div class="marquee-track" id="marqueeTrack">
-        <span>Photoshop</span><i>✦</i><span>Illustrator</span><i>✦</i><span>After Effects</span><i>✦</i><span>Premiere Pro</span><i>✦</i><span>InDesign</span><i>✦</i><span>Midjourney</span><i>✦</i><span>AI Tools</span><i>✦</i><span>Salla</span><i>✦</i><span>Zid</span><i>✦</i><span>Trendyol</span><i>✦</i>
-        <span>Photoshop</span><i>✦</i><span>Illustrator</span><i>✦</i><span>After Effects</span><i>✦</i><span>Premiere Pro</span><i>✦</i><span>InDesign</span><i>✦</i><span>Midjourney</span><i>✦</i><span>AI Tools</span><i>✦</i><span>Salla</span><i>✦</i><span>Zid</span><i>✦</i><span>Trendyol</span><i>✦</i>
-      </div>
+  <nav class="timeline" id="timeline" aria-label="أقسام الموقع">
+    <output class="tc" id="tc" aria-hidden="true">00:00</output>
+    <div class="track">
+      <a href="#about" data-key="about"><b></b><span data-i18n="nav.about">النقطة</span></a>
+      <a href="#services" data-key="services"><b></b><span data-i18n="nav.services">الخدمات</span></a>
+      <a href="#lab" data-key="lab"><b></b><span data-i18n="nav.lab">المختبر</span></a>
+      <a href="#work" data-key="work"><b></b><span data-i18n="nav.work">الأعمال</span></a>
+      <a href="#archive" data-key="archive"><b></b><span data-i18n="nav.archive">الأرشيف</span></a>
+      <a href="#experience" data-key="experience"><b></b><span data-i18n="nav.experience">الرحلة</span></a>
+      <a href="#contact" data-key="contact"><b></b><span data-i18n="nav.contact">تواصل</span></a>
+      <a href="#finale" data-key="finale"><b></b><span data-i18n="nav.finale">الختام</span></a>
+      <i class="head" id="playhead" aria-hidden="true"></i>
     </div>
+  </nav>
 
-    <!-- ABOUT -->
-    <section class="section" id="about">
-      <div class="section-head">
-        <span class="kicker" data-anim data-i18n="about.kicker">01 — نبذة</span>
-        <h2 data-i18n="about.title" data-split>أصمم بشغف، وأنفّذ بدقة</h2>
-      </div>
-      <div class="about-grid">
-        <p class="about-text" data-anim data-i18n="about.text">
-          أنا عصام حمود عبده، مصمم جرافيك ومصمم موشن جرافيك متخصص في استخدام تقنيات الذكاء الاصطناعي لتطوير حلول إبداعية مبتكرة. أمتلك شغفًا بتحويل الأفكار إلى تصاميم بصرية جذابة ومؤثرة، وأعمل على تقديم محتوى بصري حديث يجمع بين الإبداع والتقنية لتلبية احتياجات العملاء بأعلى جودة.
-        </p>
-        <ul class="facts">
-          <li data-anim>
-            <span data-i18n="facts.location">الموقع</span>
-            <strong data-i18n="hero.location">صنعاء، اليمن</strong>
-          </li>
-          <li data-anim>
-            <span data-i18n="facts.age">العمر</span>
-            <strong><span class="js-age">27</span> <span data-i18n="facts.years">سنة</span></strong>
-          </li>
-          <li data-anim>
-            <span data-i18n="facts.education">التعليم</span>
-            <strong data-i18n="facts.educationValue">جامعة صنعاء — حاسب آلي (جرافكس)</strong>
-          </li>
-          <li data-anim>
-            <span data-i18n="facts.languages">اللغات</span>
-            <strong data-i18n="facts.languagesValue">العربية، الإنجليزية</strong>
-          </li>
-        </ul>
-      </div>
-    </section>
-
-    <!-- PABLO -->
-    <section class="section" id="pablo">
-      <div class="pablo">
-        <div class="pablo-card" id="pabloCard">
-          <img class="pablo-logo" id="pabloLogo" src="assets/pablo-logo.png" alt="PABLO — بابلو" width="475" height="438" />
-        </div>
-        <div class="pablo-copy">
-          <span class="kicker" data-anim data-i18n="pablo.kicker">02 — الاسم الحركي</span>
-          <h2 data-i18n="pablo.title" data-split>بابلو، توقيعي الإبداعي</h2>
-          <p class="section-sub" data-anim data-i18n="pablo.text">
-            «بابلو» هو اسمي الحركي وعلامتي التجارية كمصمم ومنشئ متاجر إلكترونية. تحت هذا الاسم أقدّم الهويات البصرية، والموشن جرافيك، وتجهيز المتاجر على سلة وزد بجودة تليق بعلامتك.
-          </p>
-          <div class="pablo-actions" data-anim>
-            <button class="btn btn-primary magnetic" type="button" id="pabloFilm">
-              <svg viewBox="0 0 24 24" aria-hidden="true" class="play-icon"><path d="M8 5.5v13l11-6.5-11-6.5Z"/></svg>
-              <span data-i18n="pablo.film">شاهد فيلم العلامة</span>
-            </button>
-            <span class="pablo-tagline" data-i18n="pablo.tagline">مصمم ومنشئ متاجر إلكترونية</span>
-          </div>
+  <main>
+    <section class="act" id="hero" data-tone="dark" style="--len: 330">
+      <div class="pin">
+        <div class="beat low on" data-in="-1" data-out=".2">
+          <h1 data-i18n="hero.name">عصام حمود عبده</h1>
+          <p data-i18n="hero.line">مصمم جرافيك وموشن جرافيك، ومنشئ متاجر إلكترونية.</p>
+          <a class="cue" href="#about"><i class="nuqta"></i><span data-i18n="hero.cue">مرّر لتبدأ الحكاية</span></a>
         </div>
       </div>
     </section>
 
-    <!-- SERVICES -->
-    <section class="section" id="services">
-      <div class="section-head">
-        <span class="kicker" data-anim data-i18n="services.kicker">03 — الخدمات</span>
-        <h2 data-i18n="services.title" data-split>ماذا أقدّم لك؟</h2>
+    <section class="act" id="about" data-tone="light" style="--len: 620">
+      <div class="pin">
+        <h2 class="beat under huge" data-in=".03" data-out=".14" data-i18n="dot.a" data-split>كل شيء يبدأ بنقطة.</h2>
+        <p class="beat under huge" data-in=".17" data-out=".32" data-i18n="dot.b" data-split>الخطّاط يقيس بها حروفه.</p>
+        <div class="beat top-center" data-in=".46" data-out=".66">
+          <p class="big" data-i18n="dot.c" data-split>وأنا أثبّت بها الحركة.</p>
+          <p class="body" data-i18n="dot.d">في برامج الموشن اسمها Keyframe، وشكلها هو نفس معيّن الخطّاط.</p>
+        </div>
+        <div class="beat sheet" data-in=".72" data-out=".95">
+          <h3 class="big" data-i18n="about.title" data-split>أنا عصام، وتوقيعي بابلو.</h3>
+          <p class="body" data-i18n="about.text">مصمم جرافيك وموشن جرافيك متخصص في استخدام تقنيات الذكاء الاصطناعي. «بابلو» اسمي الحركي، وتحته أقدّم الهويات البصرية والموشن جرافيك وتجهيز المتاجر على سلة وزد بجودة تليق بعلامتك.</p>
+          <dl class="facts">
+            <div><dt data-i18n="stats.years">سنوات خبرة</dt><dd class="js-years">6</dd></div>
+            <div><dt data-i18n="stats.projects">عمل في المعرض</dt><dd class="js-work-count">81</dd></div>
+            <div><dt data-i18n="stats.motion">فيديو موشن</dt><dd class="js-motion-count">49</dd></div>
+          </dl>
+          <button class="btn" type="button" id="pabloFilm"><span data-i18n="pablo.film">شاهد فيلم العلامة</span><i class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 6.5v11l8.5-5.5L9 6.5Z"/></svg></i></button>
+        </div>
       </div>
-      <div class="services-grid">
-        <article class="service">
-          <span class="service-num">01</span>
-          <svg class="service-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="m3 13 9 5 9-5"/></svg>
-          <h3 data-i18n="services.s1Title">التصميم الجرافيكي</h3>
-          <p data-i18n="services.s1Desc">هويات بصرية، تصاميم سوشيال ميديا، إعلانات ومطبوعات بلمسة احترافية متناسقة.</p>
+    </section>
+
+    <section class="act" id="services" data-tone="fire" style="--len: 560">
+      <div class="pin">
+        <h2 class="sr" data-i18n="nav.services">الخدمات</h2>
+        <article class="beat side" data-in="0.02" data-out="0.22">
+          <h3 class="huge" data-i18n="services.s1Title" data-split>التصميم الجرافيكي</h3>
+          <p class="body" data-i18n="services.s1Desc">هويات بصرية، تصاميم سوشيال ميديا، إعلانات ومطبوعات بلمسة احترافية متناسقة.</p>
         </article>
-        <article class="service">
-          <span class="service-num">02</span>
-          <svg class="service-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3V9Z"/></svg>
-          <h3 data-i18n="services.s2Title">الموشن جرافيك</h3>
-          <p data-i18n="services.s2Desc">فيديوهات إعلانية وتعريفية متحركة تشرح فكرتك وتجذب جمهورك في ثوانٍ.</p>
+        <article class="beat side" data-in="0.29" data-out="0.47">
+          <h3 class="huge" data-i18n="services.s2Title" data-split>الموشن جرافيك</h3>
+          <p class="body" data-i18n="services.s2Desc">فيديوهات إعلانية وتعريفية متحركة تشرح فكرتك وتجذب جمهورك في ثوانٍ.</p>
         </article>
-        <article class="service">
-          <span class="service-num">03</span>
-          <svg class="service-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><path d="m12 8 1.2 2.8L16 12l-2.8 1.2L12 16l-1.2-2.8L8 12l2.8-1.2L12 8Z"/></svg>
-          <h3 data-i18n="services.s3Title">التصميم بالذكاء الاصطناعي</h3>
-          <p data-i18n="services.s3Desc">توظيف أدوات الذكاء الاصطناعي لتسريع الإنتاج ورفع الجودة وابتكار أفكار غير تقليدية.</p>
+        <article class="beat side" data-in="0.54" data-out="0.72">
+          <h3 class="huge" data-i18n="services.s3Title" data-split>التصميم بالذكاء الاصطناعي</h3>
+          <p class="body" data-i18n="services.s3Desc">توظيف أدوات الذكاء الاصطناعي لتسريع الإنتاج ورفع الجودة وابتكار أفكار غير تقليدية.</p>
         </article>
-        <article class="service">
-          <span class="service-num">04</span>
-          <svg class="service-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16l-1.5 11a2 2 0 0 1-2 1.7h-9a2 2 0 0 1-2-1.7L4 7Z"/><path d="M9 10V6a3 3 0 0 1 6 0v4"/></svg>
-          <h3 data-i18n="services.s4Title">إنشاء المتاجر الإلكترونية</h3>
-          <p data-i18n="services.s4Desc">تجهيز وإدارة المتاجر على سلة وزد وترنديول، من التصميم إلى رفع المنتجات.</p>
+        <article class="beat side" data-in="0.79" data-out="0.97">
+          <h3 class="huge" data-i18n="services.s4Title" data-split>إنشاء المتاجر الإلكترونية</h3>
+          <p class="body" data-i18n="services.s4Desc">تجهيز وإدارة المتاجر على سلة وزد وترنديول، من التصميم إلى رفع المنتجات.</p>
         </article>
       </div>
     </section>
 
-    <!-- LAB: websites & tools I built -->
-    <section class="section" id="lab">
-      <div class="section-head">
-        <span class="kicker" data-anim data-i18n="lab.kicker">04 — مختبر بابلو</span>
-        <h2 data-i18n="lab.title" data-split>منصات صنعتها من الفكرة للإطلاق</h2>
-        <p class="section-sub" data-anim data-i18n="lab.sub">مواقع وأدوات رقمية صمّمتها وبنيتها بالكامل. اضغط على أي مشروع لزيارته مباشرة.</p>
-      </div>
-      <div class="latest lab-panel" data-anim>
-        <div class="latest-head">
-          <h3><span class="live-dot" aria-hidden="true"></span><span data-i18n="lab.panel">مواقعي ومنصاتي</span><b class="lab-count" id="labCount"></b></h3>
-          <p data-i18n="lab.hint">اسحب لتشاهد الكل، واضغط لزيارة الموقع.</p>
-        </div>
-        <div class="lab-grid" id="labGrid"></div>
+    <section class="act" id="lab" data-tone="dark" style="--len: 760">
+      <div class="pin">
+        <h2 class="beat lab-title" data-in=".0" data-out=".98" data-i18n="lab.title">منصات صنعتها من الفكرة للإطلاق</h2>
+        <div class="lab-cards" id="labCards"></div>
       </div>
     </section>
 
-    <!-- WORK -->
-    <section class="section" id="work">
-      <div class="section-head">
-        <span class="kicker" data-anim data-i18n="work.kicker">05 — معرض الأعمال</span>
-        <h2 data-i18n="work.title" data-split>أعمال مختارة</h2>
-        <p class="section-sub" data-anim data-i18n="work.sub">اضغط على أي عمل لعرضه بحجم كامل أو تشغيله.</p>
-      </div>
-
-      <div class="latest" id="latest" data-anim>
-        <div class="latest-head">
-          <h3><span class="live-dot" aria-hidden="true"></span><span data-i18n="latest.title">جديد أعمالنا</span><b class="alert-dot js-latest-dot" hidden></b></h3>
-          <p data-i18n="latest.sub">آخر ما أنجزناه، يتحدّث تلقائيًا مع كل عمل جديد.</p>
+    <section class="act" id="work" data-tone="dark" style="--len: 820">
+      <div class="pin" id="workPin">
+        <div class="drag" id="drag"></div>
+        <div class="beat mid" data-in="-.02" data-out=".17">
+          <h2 class="huge" data-i18n="work.title" data-split>الآن، أدِر البكرة.</h2>
         </div>
-        <div class="latest-row" id="latestRow"></div>
-      </div>
-
-      <div class="filters" role="tablist" id="workFilters" data-anim>
-        <button class="filter is-active" type="button" data-filter="all" role="tab" aria-selected="true">
-          <span data-i18n="work.all">الكل</span><em class="count" data-count="all"></em>
-        </button>
-        <button class="filter" type="button" data-filter="motion" role="tab" aria-selected="false">
-          <span data-i18n="work.motion">موشن جرافيك</span><em class="count" data-count="motion"></em>
-        </button>
-        <button class="filter" type="button" data-filter="image" role="tab" aria-selected="false">
-          <span data-i18n="work.image">تصاميم</span><em class="count" data-count="image"></em>
-        </button>
-        <button class="filter" type="button" data-filter="video" role="tab" aria-selected="false">
-          <span data-i18n="work.video">فيديو</span><em class="count" data-count="video"></em>
-        </button>
-        <button class="filter" type="button" data-filter="web" role="tab" aria-selected="false">
-          <span data-i18n="work.web">مواقع ومتاجر</span><em class="count" data-count="web"></em>
-        </button>
-      </div>
-
-      <div class="work-grid" id="workGrid"></div>
-
-      <div class="work-more">
-        <button class="btn btn-ghost magnetic" type="button" id="loadMore" data-i18n="work.more">عرض المزيد</button>
+        <div class="reel-ui" id="reelUi">
+          <button class="round" type="button" id="reelPrev" aria-label="السابق"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+          <button class="reel-name" type="button" id="reelOpen"><small data-i18n="work.play">تشغيل</small><strong id="reelName"></strong></button>
+          <button class="round" type="button" id="reelNext" aria-label="التالي"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
+        </div>
       </div>
     </section>
 
-    <!-- EXPERIENCE & EDUCATION -->
-    <section class="section" id="experience">
-      <div class="section-head">
-        <span class="kicker" data-anim data-i18n="exp.kicker">06 — الخبرات والتعليم</span>
-        <h2 data-i18n="exp.title" data-split>رحلتي المهنية</h2>
+    <section class="archive" id="archive" data-tone="dark">
+      <h2 class="huge" data-i18n="archive.title">كل الأعمال</h2>
+      <div class="filters" id="filters" role="group" aria-label="تصفية الأعمال">
+        <button type="button" data-filter="all" aria-pressed="true"><span data-i18n="work.all">الكل</span> <em data-count="all"></em></button>
+        <button type="button" data-filter="motion" aria-pressed="false"><span data-i18n="work.motion">موشن جرافيك</span> <em data-count="motion"></em></button>
+        <button type="button" data-filter="image" aria-pressed="false"><span data-i18n="work.image">تصاميم</span> <em data-count="image"></em></button>
+        <button type="button" data-filter="video" aria-pressed="false"><span data-i18n="work.video">فيديو</span> <em data-count="video"></em></button>
+        <button type="button" data-filter="web" aria-pressed="false"><span data-i18n="work.web">مواقع ومتاجر</span> <em data-count="web"></em></button>
       </div>
-      <ol class="timeline">
-        <li class="timeline-item" data-anim>
-          <span class="timeline-date">2020 — <span data-i18n="exp.present">الآن</span></span>
-          <div>
-            <h3 data-i18n="exp.role">مصمم جرافيك وموشن جرافيك</h3>
-            <p class="timeline-place" data-i18n="exp.company">عمل حر — بابلو</p>
-            <ul>
-              <li data-i18n="exp.item1">تنفيذ تصاميم جرافيكية إبداعية متنوعة لعدة عملاء</li>
-              <li data-i18n="exp.item2">إنشاء فيديوهات موشن جرافيك إعلانية</li>
-              <li data-i18n="exp.item3">استخدام أدوات الذكاء الاصطناعي لتحسين جودة وسرعة العمل</li>
-              <li data-i18n="exp.item4">تنفيذ مشاريع متنوعة لمنصات التواصل الاجتماعي</li>
-              <li data-i18n="exp.item5">تصميم وإنشاء مواقع ومتاجر إلكترونية</li>
-            </ul>
-          </div>
-        </li>
-        <li class="timeline-item" data-anim>
-          <span class="timeline-date" data-i18n="edu.duration">4 سنوات</span>
-          <div>
-            <h3 data-i18n="edu.university">جامعة صنعاء</h3>
-            <p class="timeline-place" data-i18n="edu.major">قسم الحاسب الآلي — تخصص جرافكس</p>
-            <ul>
-              <li data-i18n="edu.cert">شهادة تخرج من جامعة صنعاء — قسم الحاسب الآلي — تخصص جرافكس</li>
-            </ul>
-          </div>
-        </li>
-      </ol>
+      <div class="grid" id="grid"></div>
+      <button class="btn" type="button" id="more"><span data-i18n="work.more">عرض المزيد</span><i class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg></i></button>
     </section>
 
-    <!-- CONTACT -->
-    <section class="section contact" id="contact">
-      <div class="contact-panel" id="contactPanel">
-        <span class="kicker" data-anim data-i18n="contact.kicker">07 — تواصل</span>
-        <h2 class="contact-title" data-i18n="contact.title" data-split>لنصنع شيئًا مميزًا معًا</h2>
-        <p class="section-sub" data-anim data-i18n="contact.sub">عندك فكرة مشروع؟ أرسل لي رسالة وسأرد عليك في أقرب وقت.</p>
-        <a class="contact-mail" data-anim href="mailto:essamalhttami9@gmail.com">essamalhttami9@gmail.com</a>
-
-        <div class="contact-grid">
-          <a class="contact-card" data-anim href="https://wa.me/966531098278" target="_blank" rel="noreferrer">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19l-4 1Z"/><path d="M9 9.5c.3 2 2.5 4.3 5 5l1.2-1.2 2 1-.6 1.6c-3.8.4-8.6-4.3-8.2-8.2L10 7l1 2-1 1"/></svg>
-            <span>
-              <strong>WhatsApp</strong>
-              <em dir="ltr">+966 53 109 8278</em>
-            </span>
-          </a>
-          <a class="contact-card" data-anim href="tel:+966531098278">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z"/></svg>
-            <span>
-              <strong data-i18n="contact.phone">الجوال</strong>
-              <em dir="ltr">+966 53 109 8278</em>
-            </span>
-          </a>
-          <a class="contact-card" data-anim href="https://www.behance.net/Essam_ALhttami" target="_blank" rel="noreferrer">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h5a3 3 0 0 1 0 6H3V6Zm0 6h5.5a3 3 0 0 1 0 6H3v-6ZM14 8h6M13.5 14.5h7a3.5 3.5 0 1 0-1 2.5"/></svg>
-            <span>
-              <strong>Behance</strong>
-              <em dir="ltr">@Essam_ALhttami</em>
-            </span>
-          </a>
-          <a class="contact-card" data-anim href="assets/Essam-Hamood-Abdo-CV.pdf" download="Essam-Hamood-Abdo-CV.pdf">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5M12 11v6m0 0 2.5-2.5M12 17l-2.5-2.5"/></svg>
-            <span>
-              <strong data-i18n="contact.cv">السيرة الذاتية</strong>
-              <em>PDF</em>
-            </span>
-          </a>
+    <section class="act" id="experience" data-tone="light" style="--len: 420">
+      <div class="pin">
+        <h2 class="sr" data-i18n="nav.experience">الرحلة</h2>
+        <div class="beat low wide" data-in=".12" data-out=".44">
+          <h3 class="big" data-i18n="exp.start">بداية العمل الحر</h3>
+          <p class="body" data-i18n="exp.startBody">باسم بابلو: تصاميم جرافيكية لعدة عملاء، وفيديوهات موشن إعلانية، ومحتوى لمنصات التواصل.</p>
         </div>
+        <div class="beat low wide" data-in=".58" data-out=".95">
+          <h3 class="big" data-i18n="exp.role">مصمم جرافيك وموشن جرافيك</h3>
+          <p class="body" data-i18n="exp.body">مع أدوات الذكاء الاصطناعي، وتصميم المواقع والمتاجر الإلكترونية. خرّيج جامعة صنعاء، قسم الحاسب الآلي، تخصص جرافكس.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="act" id="contact" data-tone="dark" style="--len: 330">
+      <div class="pin">
+        <div class="beat contact" data-in=".12" data-out=".86">
+          <p class="body" data-i18n="contact.kicker">نقطة، ومن أول السطر.</p>
+          <h2 class="huge" data-i18n="contact.title" data-split>لنصنع شيئًا مميزًا معًا</h2>
+        </div>
+        <div class="beat links" data-in=".2" data-out=".86">
+          <a class="btn solid" href="https://wa.me/966531098278" target="_blank" rel="noreferrer"><span data-i18n="contact.wa">راسلني على واتساب</span><i class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></svg></i></a>
+          <a href="mailto:essamalhttami9@gmail.com">essamalhttami9@gmail.com</a>
+          <a href="tel:+966531098278" dir="ltr">+966 53 109 8278</a>
+          <a href="https://www.behance.net/Essam_ALhttami" target="_blank" rel="noreferrer">Behance</a>
+          <a href="assets/Essam-Hamood-Abdo-CV.pdf" download data-i18n="contact.cv">تحميل السيرة الذاتية</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="act" id="finale" data-tone="light" style="--len: 420">
+      <div class="pin">
+        <p class="beat big finale-line" data-in=".06" data-out=".3" data-i18n="finale.a" data-split>وخلف كل نقطة…</p>
+        <div class="beat signature" data-in=".62" data-out="9">
+          <p class="body" data-i18n="finale.b">الشخص الذي حرّكها.</p>
+          <h2 class="huge" data-i18n="hero.name" data-split>عصام حمود عبده</h2>
+          <a class="btn solid" href="https://wa.me/966531098278" target="_blank" rel="noreferrer"><span data-i18n="nav.hire">اطلب تصميمك</span><i class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></svg></i></a>
+        </div>
+        <img class="photo" src="assets/profile.jpeg" alt="عصام حمود عبده" width="1024" height="1536" loading="lazy" />
+        <footer class="beat rights" data-in=".62" data-out="9"><p data-i18n="rights">© 2027 عصام حمود — جميع الحقوق محفوظة. يُحظر نسخ أو إعادة إنتاج التصميم أو المحتوى أو الأكواد أو الحركات الأصلية أو إعادة بناء الموقع كليًا أو جزئيًا دون إذن كتابي مسبق.</p></footer>
       </div>
     </section>
   </main>
 
-  <footer class="site-footer">
-    <span class="footer-brand"><span class="footer-mark pablo-mask"></span>© <span id="year">2026</span> <span data-i18n="brand">عصام حمود عبده</span></span>
-    <a href="#hero" class="to-top" data-i18n="footer.top">العودة للأعلى ↑</a>
-  </footer>
-
-  <!-- LIGHTBOX -->
-  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-hidden="true">
-    <button class="lb-close icon-btn" type="button" id="lbClose" aria-label="Close">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
-    </button>
-    <button class="lb-nav lb-prev icon-btn" type="button" id="lbPrev" aria-label="Previous">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
-    </button>
-    <figure class="lb-figure">
-      <div class="lb-media" id="lbMedia"></div>
-      <figcaption>
-        <div>
-          <span class="lb-cat" id="lbCat"></span>
-          <strong id="lbTitle"></strong>
-        </div>
-        <a class="btn btn-primary btn-sm" id="lbLink" href="#" target="_blank" rel="noreferrer">
-          <span id="lbLinkText"></span>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>
-        </a>
-      </figcaption>
-    </figure>
-    <button class="lb-nav lb-next icon-btn" type="button" id="lbNext" aria-label="Next">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
-    </button>
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-labelledby="lbTitle" hidden>
+    <div class="lb-media" id="lbMedia"></div>
+    <div class="lb-bar">
+      <button class="round" type="button" id="lbPrev" aria-label="السابق"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+      <div class="lb-text"><strong id="lbTitle"></strong><a id="lbLink" href="#" target="_blank" rel="noreferrer"></a></div>
+      <button class="round" type="button" id="lbNext" aria-label="التالي"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
+      <button class="round" type="button" id="lbClose" aria-label="إغلاق"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
   </div>
 
-  <script src="assets/vendor/gsap.min.js"></script>
-  <script src="assets/vendor/ScrollTrigger.min.js"></script>
   <script src="assets/vendor/lenis.min.js"></script>
-  <script src="script.js"></script>
+  <script type="module" src="js/main.js"></script>
 </body>
 </html>
