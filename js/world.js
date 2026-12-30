@@ -1,264 +1,350 @@
-// العالم ثلاثي الأبعاد: مشهد واحد مستمر تقوده حركة التمرير.
+// العالم ثلاثي الأبعاد: برج من كلمة «بابلو» بمعدن قزحي، وألواح زجاجية تدور حوله.
 import {
-  WebGLRenderer, Scene, PerspectiveCamera, Color, Vector2, Vector3, Raycaster, Plane, Group, Mesh, PlaneGeometry,
-  BoxGeometry, CylinderGeometry, ExtrudeGeometry, ShapeGeometry, Shape, InstancedBufferGeometry, InstancedBufferAttribute,
-  DataTexture, RGBAFormat, FloatType, NearestFilter, ShaderMaterial, MeshPhysicalMaterial, MeshBasicMaterial,
-  TextureLoader, VideoTexture, SRGBColorSpace, PMREMGenerator, DirectionalLight, DoubleSide, SVGLoader
+  WebGLRenderer, WebGLRenderTarget, Scene, PerspectiveCamera, Color, Vector2, Vector3, Raycaster, Group, Mesh, PlaneGeometry, ExtrudeGeometry, Shape,
+  BufferGeometry, BufferAttribute, InstancedBufferGeometry, InstancedBufferAttribute, Points, ShaderMaterial, TextureLoader, CanvasTexture, VideoTexture,
+  SRGBColorSpace, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, AdditiveBlending, DoubleSide,
+  EffectComposer, RenderPass, ShaderPass, UnrealBloomPass
 } from "../assets/vendor/three.bundle.min.js";
-import * as F from "./formations.js";
-import { MARK_W, MARK_H, markBody, markDots } from "./mark.js";
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const ss = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 const lerp = (a, b, t) => a + (b - a) * t;
+const damp = (k, dt) => 1 - Math.exp(-k * dt);
 const TAU = Math.PI * 2;
-// يتوقف عند كل عنصر قبل الانتقال للذي يليه
-const step01 = (v) => { const b = Math.floor(v); return b + ss(0.18, 0.82, v - b); };
 const FOV = 35;
 
-/* ---------------- shaders ---------------- */
 const NOISE = `
-vec3 flow(vec3 p, float t){
-  return vec3(
-    sin(p.y*1.3+t)+cos(p.z*1.7-t*.7),
-    sin(p.z*1.1+t*.8)+cos(p.x*1.5+t*.6),
-    sin(p.x*1.2-t*.9)+cos(p.y*1.6+t*.5))*.5;
-}`;
+float hash(vec3 p){ p=fract(p*.3183099+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+float noise(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.-2.*f);
+  return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
+             mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z); }
+float fbm(vec3 p){ return noise(p)*.55+noise(p*2.1)*.28+noise(p*4.3)*.17; }
+vec3 film(float t){ return .5+.5*cos(6.28318*(vec3(1.,1.,1.)*t+vec3(.02,.36,.62))); }`;
 
-const swarmVert = `
-attribute vec2 aRef; attribute vec4 aRnd; attribute vec2 aPUv;
-uniform sampler2D uA, uB, uPhoto;
-uniform float uMix, uTime, uSize, uAppear, uWave, uFlatA, uFlatB, uPhotoAmt, uShock, uPush, uCell;
-uniform vec3 uPtr, uShockAt;
-varying vec3 vN, vP, vCol; varying float vFog, vRnd;
-${NOISE}
-mat3 rot(vec3 a, float g){ float s=sin(g),c=cos(g),o=1.-c;
-  return mat3(o*a.x*a.x+c,o*a.x*a.y+a.z*s,o*a.z*a.x-a.y*s, o*a.x*a.y-a.z*s,o*a.y*a.y+c,o*a.y*a.z+a.x*s, o*a.z*a.x+a.y*s,o*a.y*a.z-a.x*s,o*a.z*a.z+c); }
+/* ---------- المعدن السائل ---------- */
+const ARC = 4.2, PITCH = 4.7, RADIUS = 1.75, RING = ARC * RADIUS, GAP = 0.26;
+const chromeVert = `
+uniform float uBend, uFlat, uRot, uShift; attribute float aK;
+varying vec3 vN, vP, vO;
 void main(){
-  vec4 a = texture2D(uA, aRef), b = texture2D(uB, aRef);
-  float d = aRnd.x*.45;
-  float m = smoothstep(d, d+.55, uMix);
-  float arc = sin(m*3.14159);
-  vec3 p = mix(a.xyz, b.xyz, m);
-  p += flow(p*.35 + aRnd.xyz*1.5, uTime*.6) * arc * 2.6;
-  float flatness = mix(uFlatA, uFlatB, m);
-  p += flow(aRnd.xyz*20., uTime*.7) * .05 * (1.-flatness);
-  float w = sin(p.x*.75+uTime*1.6)*.9 + sin(p.z*.9-uTime*1.2+p.x*.3)*.6;
-  p.y += w * uWave;
-  // المؤشر يزيح النقاط
-  vec3 toP = p - uPtr; float dist = length(toP.xy);
-  float push = exp(-dist*dist*.55) * uPush;
-  p.xy += normalize(toP.xy+1e-4) * push * 1.1; p.z += push * (aRnd.y*2.2);
-  // موجة الضغط عند النقر
-  float sd = length(p.xy-uShockAt.xy);
-  float ring = exp(-pow((sd-uShock*13.)*.9,2.)) * (1.-uShock) * step(.001,uShock);
-  p.z += ring*2.4; p.xy += normalize(p.xy-uShockAt.xy+1e-4)*ring*.7;
-  float sc = mix(a.w,b.w,m) * uSize * smoothstep(aRnd.z*.6, aRnd.z*.6+.4, uAppear);
-  sc = mix(sc, mix(a.w,b.w,m)*uCell*.985, uPhotoAmt*m);
-  float spin = (1.-flatness)*(aRnd.w*6.283 + uTime*(aRnd.x-.5)*1.4) + arc*5. + ring*3. + push*3.;
-  mat3 R = rot(normalize(aRnd.yzw-.5+1e-3), spin);
-  // المكعّب مدار ٤٥° فيصبح معيّنًا
-  float h=.70710678; mat3 Z = mat3(h,h,0., -h,h,0., 0.,0.,1.);
-  vec3 q = R*Z*(position*vec3(1.,1.,.42));
-  vN = normalize(normalMatrix * (R*Z*normal));
-  vec4 mv = modelViewMatrix * vec4(p + q*sc, 1.);
-  vP = mv.xyz; vFog = -mv.z; vRnd = aRnd.x + ring*1.5;
-  vec3 ph = texture2D(uPhoto, aPUv).rgb;
-  vCol = ph;
-  gl_Position = projectionMatrix * mv;
+  float b = max(uBend, .002);
+  float s = mix(uFlat, ${RING.toFixed(4)}, uBend);
+  float A = ${ARC.toFixed(2)}*b, rad = s/A;
+  vec3 o = position*.55;
+  float a = o.x*A;
+  float off = aK*${(ARC + GAP).toFixed(3)};
+  float r = rad + o.z*s;
+  vec3 p = vec3(sin(a)*r, o.y*s, cos(a)*r - rad + ${RADIUS.toFixed(3)});
+  vec3 n = vec3(cos(a)*normal.x + sin(a)*normal.z, normal.y, cos(a)*normal.z - sin(a)*normal.x);
+  p.y += (a*uBend + off)*${(PITCH / TAU).toFixed(4)} + uShift;
+  float g = (off + uRot)*1.; float c=cos(g), q=sin(g);
+  p = vec3(p.x*c+p.z*q, p.y, p.z*c-p.x*q);
+  n = vec3(n.x*c+n.z*q, n.y, n.z*c-n.x*q);
+  vO = position*9. + aK*3.7;
+  vN = normalize(normalMatrix*n);
+  vec4 mv = modelViewMatrix*vec4(p,1.); vP = mv.xyz;
+  gl_Position = projectionMatrix*mv;
 }`;
-
-const swarmFrag = `
-uniform vec3 uTint, uTint2, uBg; uniform float uPhotoAmt, uFogN, uFogF, uUnlit;
-varying vec3 vN, vP, vCol; varying float vFog, vRnd;
+const chromeFrag = `
+varying vec3 vN, vP, vO; uniform float uTime, uHue, uDim, uFogN, uFogF; uniform vec3 uFog, uKey;
+${NOISE}
+float card(vec3 r, vec3 d, float a, float b){ return smoothstep(a, b, dot(r, normalize(d))); }
 void main(){
   vec3 n = normalize(vN), v = normalize(-vP);
-  float k = max(dot(n, normalize(vec3(.45,.8,.55))),0.);
-  float rim = pow(1.-max(dot(n,v),0.),2.5);
-  float sp = pow(max(dot(reflect(-normalize(vec3(.45,.8,.55)),n),v),0.),28.);
-  vec3 base = mix(uTint, uTint2, step(.86, vRnd));
-  vec3 lit = base*(.42+.75*k) + base*rim*.35 + sp*.35*(base+.25);
-  vec3 col = mix(mix(lit, base, uUnlit), vCol, uPhotoAmt);
-  float f = smoothstep(uFogN, uFogF, vFog)*(1.-uPhotoAmt);
-  f = max(f, 1.-smoothstep(.4, 2.2, vFog));
-  gl_FragColor = vec4(mix(col, uBg, f), 1.);
-  #include <colorspace_fragment>
+  float m = fbm(vO*.55 + vec3(0., uTime*.05, 0.));
+  vec3 w = vec3(noise(vO*1.3+3.), noise(vO*1.3+9.), noise(vO*1.3+17.))-.5;
+  n = normalize(n + w*.34);
+  vec3 r = reflect(-v, n);
+  float fr = pow(1.-max(dot(n,v),0.), 2.2);
+  // استوديو إضاءة افتراضي ينعكس على السطح
+  float key  = card(r, vec3(.35,.85,.5), .80, .97);
+  float side = card(r, vec3(-1.,.15,.35), .72, .98);
+  float side2= card(r, vec3(1.,-.1,.2), .76, .99);
+  float low  = card(r, vec3(.1,-1.,.4), .5, 1.);
+  float band = smoothstep(.12,.0,abs(r.y-.18+(m-.5)*.7))*.55;
+  vec3 ir = film(dot(n,v)*.75 + r.y*.28 + m*.65 + uHue);
+  vec3 ir2 = film(dot(n,v)*1.4 - r.x*.3 + m*.9 + uHue + .35);
+  vec3 c = ir*.10 + ir2*(low*.35 + band*.9);
+  c += mix(vec3(1.), ir, .35)*key*1.35;
+  c += ir*side*1.25 + mix(uKey, ir2, .45)*side2*1.2;
+  c += ir2*fr*.75;
+  c *= .55 + .75*smoothstep(-.4,.6,n.y*.4+n.z*.6);
+  float f = smoothstep(uFogN, uFogF, -vP.z);
+  gl_FragColor = vec4(mix(c*uDim, uFog, f), 1.);
 }`;
 
-const bgVert = `varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,1.,1.); }`;
 const bgFrag = `
-varying vec2 vUv; uniform vec3 uBg, uGlow; uniform float uTime, uAspect; uniform vec2 uAt;
-float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
+varying vec2 vUv; uniform vec3 uBg, uA, uB; uniform float uTime, uAspect;
+${NOISE}
 void main(){
-  vec2 p=(vUv-uAt)*vec2(uAspect,1.);
-  float g = exp(-dot(p,p)*2.2);
-  float g2 = exp(-dot(p-vec2(.5,-.5),p-vec2(.5,-.5))*3.);
-  vec3 c = mix(uBg, uGlow, g*.75+g2*.25);
-  c += (h(gl_FragCoord.xy+fract(uTime)*61.)-.5)*.012;
-  gl_FragColor=vec4(c,1.);
-  #include <colorspace_fragment>
+  vec2 p=(vUv-.5)*vec2(uAspect,1.);
+  float n=fbm(vec3(p*1.4,uTime*.04));
+  float a=exp(-dot(p-vec2(-.75,.35),p-vec2(-.75,.35))*1.9), b=exp(-dot(p-vec2(.7,-.45),p-vec2(.7,-.45))*1.7);
+  float c=exp(-p.x*p.x*9.)*.3;
+  gl_FragColor=vec4(uBg + (uA*a + uB*b)*(.12+n*.5) + (uA+uB)*.22*c*n,1.);
 }`;
 
-const panelVert = `
-varying vec2 vUv; varying float vZ; uniform float uBend;
-void main(){ vUv=uv; vec4 mv=modelViewMatrix*vec4(position,1.); vZ=-mv.z; gl_Position=projectionMatrix*mv; }`;
-const panelFrag = `
-varying vec2 vUv; varying float vZ; uniform sampler2D uMap; uniform float uMapAspect, uAspect, uFocus, uAlpha; uniform vec3 uBg;
+const dustVert = `
+attribute vec4 aS; uniform float uTime, uT, uPx, uX; varying vec3 vC; varying float vA;
+${NOISE}
 void main(){
-  vec2 u = vUv; if(!gl_FrontFacing) u.x = 1.-u.x;
-  vec2 s = uMapAspect>uAspect ? vec2(uAspect/uMapAspect,1.) : vec2(1.,uMapAspect/uAspect);
-  vec3 c = texture2D(uMap,(u-.5)*s+.5).rgb;
-  // زوايا مشطوفة على شكل معيّن
-  vec2 e = vec2(.5)-abs(vUv-.5); e.y/=uAspect;
-  if(e.x+e.y<.075) discard;
-  c *= mix(.28,1.,uFocus);
-  float a = uAlpha*smoothstep(2.5,5.,vZ);
-  gl_FragColor = vec4(c,a);
-  #include <colorspace_fragment>
+  vec3 p=position; float H=34.;
+  p.y = mod(p.y + uT + H*.5, H) - H*.5;
+  float g = uTime*.03 + uT*.16; p.xz = mat2(cos(g),-sin(g),sin(g),cos(g))*p.xz;
+  p += vec3(sin(uTime*.4+aS.x*40.),cos(uTime*.33+aS.y*40.),sin(uTime*.29+aS.z*40.))*.13;
+  p.x += uX;
+  vec4 mv=viewMatrix*vec4(p,1.); float z=-mv.z;
+  float blur=clamp(abs(z-14.)/12.,0.,1.);
+  gl_PointSize = clamp(uPx*(.028+aS.x*.05)*(1.+blur*2.2)/z*30., 1., 40.);
+  vA = (.5+.5*sin(uTime*(.5+aS.y)+aS.z*30.)*.6)*(1.-blur*.82)*aS.w*smoothstep(1.,4.,z);
+  vC = film(aS.z*.45+.12+p.y*.02);
+  gl_Position=projectionMatrix*mv;
 }`;
+const dustFrag = `varying vec3 vC; varying float vA; uniform float uOn;
+void main(){ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,.05,d); gl_FragColor=vec4((vC*.8+.2)*a*vA*uOn,1.); }`;
 
-// الصورة الحقيقية تنكشف خليّة خليّة فوق الفسيفساء
+/* ---------- اللوح الزجاجي ---------- */
+const plainVert = `varying vec2 vUv; varying vec3 vN, vP; void main(){ vUv=uv; vN=normalize(normalMatrix*normal); vec4 mv=modelViewMatrix*vec4(position,1.); vP=mv.xyz; gl_Position=projectionMatrix*mv; }`;
+const glassFrag = `
+varying vec2 vUv; varying vec3 vN, vP;
+uniform sampler2D uBack, uMap, uText; uniform vec2 uRes, uSize, uInset; uniform vec3 uTint;
+uniform float uHas, uMapA, uFocus, uAlpha, uTime, uSide, uTall, uHover;
+${NOISE}
+float box(vec2 p, vec2 b, float r){ vec2 q=abs(p)-b+r; return min(max(q.x,q.y),0.)+length(max(q,0.))-r; }
+vec2 cover(vec2 uv, float want){ vec2 s = uMapA>want ? vec2(want/uMapA,1.) : vec2(1.,uMapA/want); return (uv-.5)*s+.5; }
+void main(){
+  vec2 p=(vUv-.5)*uSize;
+  float d=box(p,uSize*.5,.3); float aa=fwidth(d);
+  float mask=1.-smoothstep(-aa,aa,d); if(mask<.01) discard;
+  // انكسار: الحواف تعمل كعدسة، والسطح محبّب قليلًا
+  float lens=smoothstep(-.42,0.,d);
+  vec2 nrm=normalize(p+1e-4)*lens*lens;
+  float g=noise(vec3(p*7.,uTime*.05))-.5, g2=noise(vec3(p*7.+30.,uTime*.05))-.5;
+  vec2 s=gl_FragCoord.xy/uRes + vec2(g,g2)*.012 - nrm*.05;
+  vec3 back=vec3(textureLod(uBack,s+vec2(.0025,0.),1.8).r, textureLod(uBack,s,1.8).g, textureLod(uBack,s-vec2(.0025,0.),1.8).b);
+  back=min(back,vec3(1.1));
+  vec3 soft=vec3(0.);
+  vec2 cu=cover(vUv, uSize.x/uSize.y);
+  for(int i=0;i<10;i++){ float a=float(i)*2.4, r=.045*sqrt(float(i)+.5); soft+=texture2D(uMap,clamp(cu+vec2(cos(a),sin(a))*r,.002,.998)).rgb; }
+  soft*=.1*uHas;
+  vec3 c = back*.42 + soft*mix(.12,.26,uFocus) + uTint*.05;
+  c *= mix(.8,1.,uFocus);
+  // العمل نفسه، واضحًا داخل الزجاج
+  vec2 ic = uTall>.5 ? vec2(0.) : vec2(uSide*(uSize.x*.5-uInset.x*.5-.3),0.);
+  vec2 q=p-ic; float di=box(q,uInset*.5,.18);
+  float mi=(1.-smoothstep(-aa,aa,di))*uHas;
+  vec3 art=texture2D(uMap,cover(q/uInset+.5,uInset.x/uInset.y)).rgb;
+  if(uTall>.5) art*=1.-.92*(1.-smoothstep(-.28,.12,vUv.y-.5));
+  c=mix(c,art*mix(.3,.86,uFocus),mi);
+  c+=exp(-max(di,0.)*5.)*soft*(1.-mi)*.5*uFocus;
+  // العنوان المتوهّج
+  float t=texture2D(uText,vUv).a;
+  c*=1.-.55*uFocus*smoothstep(0.,.5,textureLod(uText,vUv,5.5).a)*(1.-mi*(1.-uTall));
+  c=mix(c,vec3(1.)*mix(.45,1.02,uFocus),t);
+  // لمعان متحرك وحافة قزحية
+  vec3 v=normalize(-vP); float fr=pow(1.-abs(dot(normalize(vN),v)),2.);
+  vec3 ir=film(vUv.x*.35+vUv.y*.25+fr+uTime*.02);
+  float sheen=smoothstep(.16,0.,abs(vUv.x+vUv.y*.35-.25-vP.x*.06))*.05;
+  c+=ir*(sheen+fr*.28);
+  float rim=smoothstep(.045,0.,abs(d+.03));
+  c+=mix(vec3(.8,.9,1.),ir,.6)*rim*mix(.18,.55,uFocus)*(1.+uHover);
+  gl_FragColor=vec4(c, mask*uAlpha);
+}`;
+const edgeFrag = `varying vec3 vN, vP; uniform float uAlpha, uFocus; ${NOISE}
+void main(){ vec3 v=normalize(-vP); vec3 n=normalize(vN); vec3 r=reflect(-v,n);
+  vec3 c=film(r.y*.4+r.x*.3+.2)*(.12+.8*smoothstep(.2,1.,r.y))*mix(.5,1.,uFocus); gl_FragColor=vec4(c,.7*uAlpha); }`;
+
+/* ---------- الصورة ---------- */
 const photoFrag = `
-varying vec2 vUv; uniform sampler2D uMap; uniform vec2 uDim; uniform float uCell, uReveal;
-float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
+varying vec2 vUv; uniform sampler2D uMap; uniform float uReveal, uTime; uniform vec2 uPtr;
+${NOISE}
 void main(){
-  vec2 p=(vUv-.5)*uDim; vec2 r=vec2(p.x+p.y,p.y-p.x)*.70710678/uCell+.5;
-  vec2 id=floor(r), f=abs(fract(r)-.5)*2.;
-  vec2 c=(id*uCell); c=vec2(c.x-c.y,c.x+c.y)*.70710678;
-  vec2 q=c/uDim*2.;
-  float rnd=h(id);
-  float t=uReveal*2.1 - length(c-vec2(0.,uDim.y*.12))/uDim.y*1.5 - rnd*.35;
-  float edge=max(abs(q.x), -q.y-.12);
-  t=min(t, (1.-edge)*5.2 - rnd*.75);
-  if(t<1. && max(f.x,f.y)>max(t,0.)) discard;
-  gl_FragColor=vec4(texture2D(uMap,vUv).rgb,1.);
-  #include <colorspace_fragment>
+  vec4 t=texture2D(uMap,vUv);
+  float n=fbm(vec3(vUv*vec2(3.,4.5),uTime*.05));
+  float front=uReveal*1.5-.25;
+  float h=vUv.y*.75+n*.5-.12;
+  float m=smoothstep(front,front-.14,h);
+  float line=exp(-pow((h-front+.07)*30.,2.))*(1.-smoothstep(.93,1.,uReveal));
+  // ضوء حافة على الكتفين والشعر
+  float l=t.a-texture2D(uMap,vUv+vec2(.012,-.006)).a, r=t.a-texture2D(uMap,vUv+vec2(-.012,-.006)).a;
+  vec3 c=t.rgb*.9 + vec3(.16,.62,.95)*max(l,0.)*.55 + vec3(.95,.3,.42)*max(r,0.)*.55;
+  float foot=smoothstep(0.,.2,vUv.y);
+  c*=mix(.25,1.,foot);
+  c+=mix(vec3(.45,.8,1.),film(vUv.y+n),.35)*line*.8;
+  gl_FragColor=vec4(c, t.a*max(m,line*.8)*foot*smoothstep(0.,.16,vUv.x)*smoothstep(1.,.84,vUv.x));
 }`;
 
-/* ---------------- world ---------------- */
-export function createWorld({ canvas, lab, reel, getRtl, onLab, onReel, lite }) {
-  const renderer = new WebGLRenderer({ canvas, antialias: !lite, powerPreference: "high-performance" });
-  renderer.outputColorSpace = SRGBColorSpace;
-  const scene = new Scene();
-  const camera = new PerspectiveCamera(FOV, 1, 0.1, 140);
-  const N = lite ? 7000 : 15000;
-  const loader = new TextureLoader();
-  let vw = 1, vh = 1, dpr = Math.min(devicePixelRatio || 1, lite ? 1.5 : 1.75);
-  let viewW = 20; // عرض ما تراه الكاميرا على مسافة ١٨
-  let tall = false;
+const finalShader = {
+  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uCA: { value: 0 } },
+  vertexShader: "varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }",
+  fragmentShader: `varying vec2 vUv; uniform sampler2D tDiffuse; uniform float uTime, uCA;
+  float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
+  void main(){
+    vec2 d=vUv-.5; float k=dot(d,d); vec2 o=d*k*(.012+uCA);
+    vec3 c=vec3(texture2D(tDiffuse,vUv+o).r,texture2D(tDiffuse,vUv).g,texture2D(tDiffuse,vUv-o).b);
+    c*=1.-k*.75;
+    vec3 x=max(c-.75,0.); c=min(c,.75)+x/(1.+x*2.2);
+    c=mix(c*12.92,1.055*pow(max(c,1e-5),vec3(1./2.4))-.055,step(.0031308,c));
+    c+=(h(gl_FragCoord.xy+fract(uTime)*91.)-.5)*.035;
+    gl_FragColor=vec4(c,1.);
+  }`
+};
 
-  /* backdrop */
-  const bgMat = new ShaderMaterial({
-    vertexShader: bgVert, fragmentShader: bgFrag, depthTest: false, depthWrite: false,
-    uniforms: { uBg: { value: new Color() }, uGlow: { value: new Color() }, uTime: { value: 0 }, uAspect: { value: 1 }, uAt: { value: new Vector2(0.5, 0.55) } }
-  });
-  const bg = new Mesh(new PlaneGeometry(2, 2), bgMat);
+async function loadModel(src) {
+  const buf = await (await fetch(src)).arrayBuffer();
+  const [nv, ni] = new Uint32Array(buf, 0, 2);
+  const g = new BufferGeometry();
+  g.setAttribute("position", new BufferAttribute(new Int16Array(buf, 8, nv * 4), 4, true));
+  g.setAttribute("normal", new BufferAttribute(new Int16Array(buf, 8 + nv * 8, nv * 4), 4, true));
+  g.setIndex(new BufferAttribute(nv > 65535 ? new Uint32Array(buf, 8 + nv * 16, ni) : new Uint16Array(buf, 8 + nv * 16, ni), 1));
+  return g;
+}
+
+export function createWorld({ canvas, decks, getRtl, label, onCard, lite }) {
+  const renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
+  const scene = new Scene();
+  const front = new Scene(); // الألواح والصورة: تُرسم بعد التقاط ما خلف الزجاج
+  const camera = new PerspectiveCamera(FOV, 1, 0.1, 120);
+  const loader = new TextureLoader();
+  let vw = 1, vh = 1, tall = false, viewW = 20;
+  let dpr = Math.min(devicePixelRatio || 1, lite ? 1.4 : 1.6);
+
+  const back = new WebGLRenderTarget(4, 4, { type: HalfFloatType, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true });
+  const composer = new EffectComposer(renderer, new WebGLRenderTarget(4, 4, { type: HalfFloatType, samples: lite ? 2 : 4 }));
+  const p1 = new RenderPass(scene, camera), p2 = new RenderPass(front, camera);
+  p2.clear = false;
+  p2.clearDepth = false;
+  const bloom = new UnrealBloomPass(new Vector2(4, 4), 0.42, 0.7, 0.95);
+  const final = new ShaderPass(finalShader);
+  [p1, p2, bloom, final].forEach((p) => composer.addPass(p));
+
+  /* الخلفية */
+  const time = { value: 0 }, hue = { value: 0 };
+  const bgU = { uBg: { value: new Color() }, uA: { value: new Color() }, uB: { value: new Color() }, uTime: time, uAspect: { value: 1 } };
+  const bg = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({ vertexShader: "varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,1.,1.); }", fragmentShader: bgFrag, uniforms: bgU, depthTest: false, depthWrite: false }));
   bg.frustumCulled = false;
   bg.renderOrder = -10;
   scene.add(bg);
 
-  /* studio light for lacquer reflections */
-  {
-    const env = new Scene();
-    const card = (x, y, z, w, h, i, c = 0xffffff) => {
-      const m = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ color: new Color(c).multiplyScalar(i), side: DoubleSide }));
-      m.position.set(x, y, z);
-      m.lookAt(0, 0, 0);
-      env.add(m);
-    };
-    env.background = new Color(0x0c0504);
-    card(0, 9, 2, 14, 3, 9);
-    card(-9, 2, 4, 2, 10, 7, 0xffd9c0);
-    card(9, -1, 3, 1.4, 12, 6, 0xffb48a);
-    card(0, -8, 5, 16, 2, 1.6, 0xff5533);
-    card(3, 3, 10, 5, 1, 4);
-    const pm = new PMREMGenerator(renderer);
-    scene.environment = pm.fromScene(env, 0.02).texture;
-    pm.dispose();
-  }
-  const key = new DirectionalLight(0xffffff, 2.2);
-  key.position.set(5, 9, 8);
-  scene.add(key);
-
-  /* swarm */
-  const TW = 128, TH = Math.ceil(N / TW);
-  const geo = new InstancedBufferGeometry();
-  const box = new BoxGeometry(1, 1, 1);
-  geo.index = box.index;
-  geo.setAttribute("position", box.attributes.position);
-  geo.setAttribute("normal", box.attributes.normal);
-  geo.instanceCount = N;
-  {
-    const ref = new Float32Array(N * 2), rnd = new Float32Array(N * 4), r = F.rng(99);
-    for (let i = 0; i < N; i++) {
-      ref[i * 2] = ((i % TW) + 0.5) / TW;
-      ref[i * 2 + 1] = (Math.floor(i / TW) + 0.5) / TH;
-      for (let j = 0; j < 4; j++) rnd[i * 4 + j] = r();
-    }
-    geo.setAttribute("aRef", new InstancedBufferAttribute(ref, 2));
-    geo.setAttribute("aRnd", new InstancedBufferAttribute(rnd, 4));
-    geo.setAttribute("aPUv", new InstancedBufferAttribute(new Float32Array(N * 2), 2));
-  }
-  const su = {
-    uA: { value: null }, uB: { value: null }, uPhoto: { value: null }, uMix: { value: 0 }, uTime: { value: 0 }, uSize: { value: 0.1 },
-    uAppear: { value: 0 }, uWave: { value: 0 }, uFlatA: { value: 0 }, uFlatB: { value: 0 }, uPhotoAmt: { value: 0 }, uCell: { value: 0.1 },
-    uShock: { value: 0 }, uShockAt: { value: new Vector3() }, uPush: { value: 0 }, uPtr: { value: new Vector3(99, 99, 0) },
-    uTint: { value: new Color() }, uTint2: { value: new Color() }, uBg: { value: new Color() }, uFogN: { value: 16 }, uFogF: { value: 44 }, uUnlit: { value: 0 }
-  };
-  const swarm = new Mesh(geo, new ShaderMaterial({ vertexShader: swarmVert, fragmentShader: swarmFrag, uniforms: su }));
-  swarm.frustumCulled = false;
-  scene.add(swarm);
-
-  /* solid lacquer calligraphy */
-  const lacquer = (color) => new MeshPhysicalMaterial({ color, roughness: 0.24, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 1 });
-  const markMat = lacquer(0xff3d18);
-  const dissolve = { value: 0 };
-  markMat.onBeforeCompile = (s) => {
-    s.uniforms.uDis = dissolve;
-    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vO;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvO=position;");
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vO; uniform float uDis;")
-      .replace("#include <clipping_planes_fragment>", `
-        vec2 g=vec2(vO.x+vO.y,vO.y-vO.x)*.022; vec2 id=floor(g), fr=abs(fract(g)-.5)*2.;
-        float rr=fract(sin(dot(id,vec2(12.9898,78.233)))*43758.5453);
-        if(max(fr.x,fr.y) > 1.02-clamp(uDis*2.-rr,0.,1.)*1.05) discard;`);
-  };
-  const mark = new Group();
-  const solid = new Group();
-  mark.add(solid);
-  const svg = new SVGLoader();
-  const shapesOf = (d) => svg.parse(`<svg xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="${d}"/></svg>`).paths.flatMap((p) => p.toShapes());
-  const extrude = (d, depth) => new ExtrudeGeometry(shapesOf(d), { depth, bevelEnabled: true, bevelThickness: 26, bevelSize: 13, bevelOffset: -9, bevelSegments: lite ? 3 : 6, curveSegments: lite ? 8 : 14 });
-  {
-    const g = extrude(markBody, 90);
-    g.translate(-MARK_W / 2, -MARK_H / 2, -45);
-    solid.add(new Mesh(g, markMat));
-  }
-  solid.scale.set(1, -1, 1);
-  // قلب المحور يعكس اتجاه الأوجه
-  solid.children[0].material.side = DoubleSide;
-  scene.add(mark);
-
-  // النقطتان: معيّنان مستقلان. الأولى هي بطلة الفيلم.
-  const dotMat = lacquer(0xff3d18);
-  const dotGeo = (() => {
-    const s = new Shape();
-    s.moveTo(0, 0.5); s.lineTo(0.5, 0); s.lineTo(0, -0.5); s.lineTo(-0.5, 0); s.closePath();
-    const g = new ExtrudeGeometry(s, { depth: 0.24, bevelEnabled: true, bevelThickness: 0.07, bevelSize: 0.05, bevelOffset: -0.05, bevelSegments: 5 });
-    g.translate(0, 0, -0.12);
-    return g;
-  })();
-  const dots = markDots.map((d) => {
-    const m = new Mesh(dotGeo, dotMat);
-    const [, x, y] = d.match(/^M ([\d.]+) ([\d.]+)/).map(Number);
-    m.userData.home = [x + 38 - MARK_W / 2, MARK_H / 2 - y - 40];
-    scene.add(m);
-    return m;
+  /* البرج */
+  const dim = { value: 1 };
+  const chrome = (extra) => new ShaderMaterial({
+    vertexShader: chromeVert, fragmentShader: chromeFrag, side: DoubleSide,
+    uniforms: { uTime: time, uHue: hue, uDim: dim, uFog: bgU.uBg, uKey: { value: new Color(1, 0.32, 0.12) }, uFogN: { value: 15 }, uFogF: { value: 34 }, uBend: { value: 1 }, uFlat: { value: 10 }, uRot: { value: 0 }, uShift: { value: 0 }, ...extra }
   });
-  const hero = dots[1];
+  const WORDS = 13;
+  let logo, tower, ks;
+  const pivot = new Group();
+  scene.add(pivot);
 
-  /* phones */
-  const phones = new Group();
-  scene.add(phones);
+  /* الغبار الضوئي */
+  {
+    const N = lite ? 5000 : 13000;
+    const pos = new Float32Array(N * 3), s = new Float32Array(N * 4);
+    const g = () => (Math.random() + Math.random() + Math.random() - 1.5) / 1.5;
+    const clumps = Array.from({ length: 11 }, (_, i) => { const a = i * 2.4, r = 2.6 + (i % 3) * 0.7; return [Math.cos(a) * r, -17 + i * 3.1, Math.sin(a) * r, 1 + (i % 4) * 0.35]; });
+    for (let i = 0; i < N; i++) {
+      const j = i * 3;
+      if (i < N * 0.62) {
+        const c = clumps[i % clumps.length];
+        pos[j] = c[0] + g() * c[3] * 1.5; pos[j + 1] = c[1] + g() * c[3] * 1.7; pos[j + 2] = c[2] + g() * c[3] * 1.5;
+        s[i * 4 + 2] = ((i % clumps.length) * 0.37) % 1 + Math.random() * 0.25;
+        s[i * 4 + 3] = 0.6;
+      } else {
+        const a = Math.random() * TAU, r = 3 + Math.pow(Math.random(), 0.7) * 17;
+        pos[j] = Math.cos(a) * r; pos[j + 1] = (Math.random() - 0.5) * 34; pos[j + 2] = Math.sin(a) * r;
+        s[i * 4 + 2] = Math.random();
+        s[i * 4 + 3] = 0.4;
+      }
+      s[i * 4] = Math.pow(Math.random(), 3); s[i * 4 + 1] = Math.random();
+    }
+    const geo = new BufferGeometry();
+    geo.setAttribute("position", new BufferAttribute(pos, 3));
+    geo.setAttribute("aS", new BufferAttribute(s, 4));
+    var dustU = { uTime: time, uT: { value: 0 }, uPx: { value: 1 }, uX: { value: 0 }, uOn: { value: 1 } };
+    const pts = new Points(geo, new ShaderMaterial({ vertexShader: dustVert, fragmentShader: dustFrag, uniforms: dustU, transparent: true, depthWrite: false, blending: AdditiveBlending }));
+    pts.frustumCulled = false;
+    scene.add(pts);
+  }
+
+  /* الألواح */
+  const res = { value: new Vector2() };
+  const blank = new CanvasTexture(Object.assign(document.createElement("canvas"), { width: 2, height: 2 }));
+  const unit = new PlaneGeometry(1, 1);
+  const edgeMat = (u) => new ShaderMaterial({ vertexShader: plainVert, fragmentShader: edgeFrag, uniforms: u, transparent: true, side: DoubleSide });
+  const deckList = decks.map((d) => {
+    const group = new Group();
+    front.add(group);
+    const cards = d.items.map((it, i) => {
+      const u = {
+        uBack: { value: back.texture }, uMap: { value: blank }, uText: { value: blank }, uRes: res, uSize: { value: new Vector2(1, 1) }, uInset: { value: new Vector2(1, 1) },
+        uTint: { value: new Color().setHSL((0.52 + i * 0.137) % 1, 0.8, 0.5) }, uHas: { value: 0 }, uMapA: { value: 9 / 16 }, uFocus: { value: 0 }, uAlpha: { value: 0 }, uTime: time, uSide: { value: 1 }, uTall: { value: 0 }, uHover: { value: 0 }
+      };
+      const face = new Mesh(unit, new ShaderMaterial({ vertexShader: plainVert, fragmentShader: glassFrag, uniforms: u, transparent: true, side: DoubleSide }));
+      const edge = new Mesh(unit, edgeMat({ uAlpha: u.uAlpha, uFocus: u.uFocus }));
+      face.userData = { deck: d.id, i };
+      const g = new Group();
+      g.add(edge, face);
+      face.renderOrder = 1;
+      group.add(g);
+      return { g, face, edge, u, it, poster: null, live: null, video: null };
+    });
+    return { ...d, group, cards, cur: -1, idx: -9 };
+  });
+
+  /* الصورة */
+  const phU = { uMap: { value: blank }, uReveal: { value: 0 }, uTime: time, uPtr: { value: new Vector2() } };
+  const photo = new Mesh(unit, new ShaderMaterial({ vertexShader: plainVert, fragmentShader: photoFrag, uniforms: phU, transparent: true, depthWrite: false }));
+  front.add(photo);
+
+  const texture = (src) => new Promise((ok) => loader.load(src, (t) => { t.colorSpace = SRGBColorSpace; t.anisotropy = 8; ok(t); }, undefined, () => ok(null)));
+
+  function drawTitle(card) {
+    const [w, h] = [card.u.uSize.value.x, card.u.uSize.value.y];
+    const c = document.createElement("canvas");
+    c.width = 1024; c.height = Math.round((1024 * h) / w);
+    const x = c.getContext("2d"), k = 1024 / w, side = card.u.uSide.value;
+    const { title, tag } = label(card.it);
+    x.direction = getRtl() ? "rtl" : "ltr";
+    x.fillStyle = "#fff";
+    x.textAlign = "center";
+    const pad = 0.34 * k;
+    const inset = card.u.uInset.value.x * k;
+    const area = tall ? 1024 - pad * 2 : 1024 - inset - pad * 2 - 0.3 * k;
+    const cx = tall ? 512 : 512 - side * (inset / 2 + 0.15 * k);
+    const parts = title.split("|").map((s) => s.trim());
+    const lines = [];
+    let size = (tall ? 0.42 : 0.62) * k;
+    const font = (s, wt = 700) => (x.font = `${wt} ${s}px "Alexandria", sans-serif`);
+    for (; size > 20; size *= 0.92) {
+      font(size);
+      lines.length = 0;
+      parts.forEach((p) => {
+        let line = "";
+        p.split(" ").forEach((word) => {
+          const next = line ? line + " " + word : word;
+          if (x.measureText(next).width > area && line) { lines.push(line); line = word; } else line = next;
+        });
+        lines.push(line);
+      });
+      if (lines.length <= 3 && lines.every((l) => x.measureText(l).width <= area)) break;
+    }
+    const lh = size * 1.42, total = lines.length * lh;
+    let y = tall ? c.height - pad * 1.2 - total + lh * 0.72 : c.height / 2 - total / 2 + lh * 0.78;
+    font((tall ? 0.19 : 0.2) * k, 400);
+    x.globalAlpha = 0.72;
+    x.fillText(tag, cx, y - lh * 0.95);
+    x.globalAlpha = 1;
+    font(size);
+    x.shadowColor = "rgba(190,205,255,.35)";
+    x.shadowBlur = size * 0.3;
+    lines.forEach((l) => { x.fillText(l, cx, y); y += lh; });
+    if (card.u.uText.value !== blank) card.u.uText.value.dispose();
+    const t = new CanvasTexture(c);
+    t.anisotropy = 8;
+    card.u.uText.value = t;
+  }
+
   const roundRect = (w, h, r) => {
     const s = new Shape();
     s.moveTo(-w / 2 + r, -h / 2); s.lineTo(w / 2 - r, -h / 2); s.absarc(w / 2 - r, -h / 2 + r, r, -Math.PI / 2, 0);
@@ -267,494 +353,254 @@ export function createWorld({ canvas, lab, reel, getRtl, onLab, onReel, lite }) 
     s.lineTo(-w / 2, -h / 2 + r); s.absarc(-w / 2 + r, -h / 2 + r, r, Math.PI, Math.PI * 1.5);
     return s;
   };
-  const PH = 5.4, PW = (PH * 860) / 1864;
-  const bodyGeo = new ExtrudeGeometry(roundRect(PW + 0.2, PH + 0.2, 0.42), { depth: 0.2, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.05, bevelSegments: 4, curveSegments: 10 });
-  bodyGeo.translate(0, 0, -0.27);
-  const screenGeo = new ShapeGeometry(roundRect(PW, PH, 0.34), 10);
-  {
-    const p = screenGeo.attributes.position, uv = screenGeo.attributes.uv;
-    for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / PW + 0.5, p.getY(i) / PH + 0.5);
+
+  const CARD_R = 5.4;
+  let photoBox = { x: 0, y: 0 };
+  function build() {
+    const side = getRtl() ? -1 : 1;
+    // عرض ما تراه الكاميرا عند اللوح الأمامي
+    const w0 = 2 * (17 - CARD_R) * Math.tan((FOV * Math.PI) / 360) * camera.aspect;
+    const w = tall ? Math.min(3.7, w0 * 0.8) : Math.min(6.9, w0 * 0.56), h = tall ? w * 1.55 : w * 0.62;
+    const side0 = roundRect(w, h, 0.3);
+    const eg = new ExtrudeGeometry(side0, { depth: 0.16, bevelEnabled: false, curveSegments: 8 });
+    // نحتفظ بالجوانب فقط: الوجه يرسمه الزجاج
+    const wall = new BufferGeometry();
+    const g1 = eg.groups[1];
+    ["position", "normal", "uv"].forEach((n) => { const a = eg.attributes[n]; wall.setAttribute(n, new BufferAttribute(a.array.slice(g1.start * a.itemSize, (g1.start + g1.count) * a.itemSize), a.itemSize)); });
+    wall.translate(0, 0, -0.17);
+    deckList.forEach((d) => d.cards.forEach((c) => {
+      c.face.scale.set(w, h, 1);
+      c.edge.geometry = wall;
+      c.u.uSize.value.set(w, h);
+      c.u.uSide.value = side;
+      c.u.uTall.value = tall ? 1 : 0;
+      const ih = h - 0.44, a = d.aspect;
+      c.u.uInset.value.set(tall ? w - 0.3 : ih * a, tall ? h - 0.3 : ih);
+      drawTitle(c);
+    }));
+    const ph = tall ? Math.min(7.6, viewW * 1.42) : 9.9;
+    photo.scale.set((ph * 1024) / 1536, ph, 1);
+    photoBox = { x: tall ? 0 : side * Math.min(4.3, viewW * 0.21), y: tall ? 5.67 - ph / 2 - 0.7 : -5.67 + ph / 2 };
   }
-  const bodyMat = new MeshPhysicalMaterial({ color: 0x1a1533, metalness: 0.85, roughness: 0.28, clearcoat: 1 });
-  const STEP = TAU / lab.length, RISE = 3.1;
-  const phoneList = lab.map((p, i) => {
-    const g = new Group();
-    const screen = new Mesh(screenGeo, new MeshBasicMaterial({ color: 0x222233 }));
-    screen.position.z = 0.012;
-    screen.userData.lab = i;
-    g.add(new Mesh(bodyGeo, bodyMat), screen);
-    g.position.set(Math.sin(i * STEP) * 6, -i * RISE, Math.cos(i * STEP) * 6);
-    g.rotation.y = i * STEP;
-    phones.add(g);
-    return { g, screen, src: p.shot };
-  });
 
-  /* zoetrope */
-  const R = 9, PANEL_H = 6.1, PANEL_W = 3.44, COUNT = reel.length, RSTEP = TAU / COUNT;
-  const drum = new Group();
-  scene.add(drum);
-  const arc = PANEL_W / R;
-  const panelGeo = new CylinderGeometry(R, R, PANEL_H, 16, 1, true, Math.PI - arc / 2, arc);
-  const panels = reel.map((w, i) => {
-    const mat = new ShaderMaterial({
-      vertexShader: panelVert, fragmentShader: panelFrag, side: DoubleSide, transparent: true,
-      uniforms: { uMap: { value: null }, uMapAspect: { value: 9 / 16 }, uAspect: { value: PANEL_W / PANEL_H }, uFocus: { value: 0 }, uAlpha: { value: 0 }, uBg: su.uBg }
-    });
-    const m = new Mesh(panelGeo, mat);
-    m.rotation.y = -i * RSTEP;
-    m.userData.reel = i;
-    drum.add(m);
-    return { m, mat, w, video: null, poster: null };
-  });
-
-  /* portrait */
-  const photoMat = new ShaderMaterial({
-    vertexShader: "varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
-    fragmentShader: photoFrag,
-    uniforms: { uMap: { value: null }, uDim: { value: new Vector2(1, 1) }, uCell: { value: 0.1 }, uReveal: { value: 0 } }
-  });
-  const photo = new Mesh(new PlaneGeometry(1, 1), photoMat);
-  photo.visible = false;
-  scene.add(photo);
-
-  const texture = (src) => new Promise((ok) => loader.load(src, (t) => {
-    t.colorSpace = SRGBColorSpace;
-    t.anisotropy = 8;
-    ok(t);
-  }, undefined, () => ok(null)));
-
-  let mediaStarted = false;
+  let started = false;
   function startMedia() {
-    if (mediaStarted) return;
-    mediaStarted = true;
-    phoneList.forEach(async (p) => {
-      const t = await texture(p.src);
-      if (!t) return;
-      p.screen.material.map = t;
-      p.screen.material.color.set(0xffffff);
-      p.screen.material.needsUpdate = true;
-    });
-    panels.forEach(async (p) => {
-      const t = await texture(p.w.thumb) || await texture(p.w.remote);
-      if (!t) return;
-      p.poster = t;
-      p.mat.uniforms.uMap.value ||= t;
-      p.mat.uniforms.uMapAspect.value = t.image.width / t.image.height;
-    });
+    if (started) return;
+    started = true;
+    deckList.forEach((d) => d.cards.forEach(async (c) => {
+      const t = (await texture(c.it.thumb || c.it.shot)) || (c.it.remote && (await texture(c.it.remote)));
+      if (!t || c.live) return;
+      c.u.uMap.value = t;
+      c.u.uMapA.value = t.image.width / t.image.height;
+      c.u.uHas.value = 1;
+    }));
   }
-
-  function playPanel(p, on) {
+  function play(c, on) {
+    if (!c.it.loop) return;
     if (on) {
-      if (!p.video) {
-        if (!p.w.loop) return;
+      if (!c.video) {
         const v = document.createElement("video");
         v.muted = v.loop = v.playsInline = true;
-        v.preload = "auto";
-        v.src = p.w.loop;
+        v.src = c.it.loop;
         v.addEventListener("playing", () => {
-          if (p.live) return;
-          p.live = new VideoTexture(v);
-          p.live.colorSpace = SRGBColorSpace;
-          p.mat.uniforms.uMap.value = p.live;
-          p.mat.uniforms.uMapAspect.value = v.videoWidth / v.videoHeight;
+          if (c.live) return;
+          c.live = new VideoTexture(v);
+          c.live.colorSpace = SRGBColorSpace;
+          c.u.uMap.value = c.live;
+          c.u.uMapA.value = v.videoWidth / v.videoHeight;
+          c.u.uHas.value = 1;
         });
-        p.video = v;
+        c.video = v;
       }
-      if (p.video.paused) p.video.play().catch(() => {});
-    } else if (p.video && !p.video.paused) p.video.pause();
+      if (c.video.paused) c.video.play().catch(() => {});
+    } else if (c.video && !c.video.paused) c.video.pause();
   }
 
-  /* formations */
-  let forms = {};
-  const toTex = (data) => {
-    const full = new Float32Array(TW * TH * 4);
-    full.set(data);
-    const t = new DataTexture(full, TW, TH, RGBAFormat, FloatType);
-    t.minFilter = t.magFilter = NearestFilter;
-    t.needsUpdate = true;
-    return t;
-  };
-  let logoW = 11, dotSize = 3.4, curveW = 13, curveH = 6.5, lineW = 14, photoBox = {};
-  function build() {
-    Object.values(forms).forEach((f) => f.tex.dispose());
-    const fitW = (w, share = 0.86) => Math.min(w, viewW * share);
-    logoW = fitW(10.4);
-    dotSize = fitW(2.4, 0.42);
-    curveW = fitW(14, 0.8);
-    curveH = curveW * 0.46;
-    lineW = fitW(15, tall ? 0.7 : 0.84);
-    const font = '"Alexandria", sans-serif';
-    const f = (data, flat = 0) => ({ tex: toTex(data), flat });
-    const ph = tall ? Math.min(6.3, viewW * 1.24) : 11;
-    const pw = (ph * 1024) / 1536;
-    const dir = getRtl() ? -1 : 1;
-    // على الجوال الصورة أعلى الشاشة والنص تحتها، وعلى الكمبيوتر بجانب النص
-    photoBox = { w: pw, h: ph, x: tall ? 0 : dir * Math.min(4, viewW * 0.2), y: tall ? 5.67 - ph / 2 - 0.9 : -0.95 };
-    const por = F.portrait(N, pw, ph, photoBox.x, photoBox.y);
-    geo.attributes.aPUv.array.set(por.uv);
-    geo.attributes.aPUv.needsUpdate = true;
-    su.uCell.value = por.cell;
-    photo.scale.set(pw, ph, 1);
-    photo.position.set(photoBox.x, photoBox.y, 0.1);
-    photoMat.uniforms.uDim.value.set(pw, ph);
-    photoMat.uniforms.uCell.value = por.cell;
-    const obj = tall ? fitW(6, 0.78) : fitW(6.6, 0.4);
-    forms = {
-      logo: f(F.logo(N, logoW)),
-      burst: f(F.burst(N)),
-      orbit: f(F.orbit(N, dotSize)),
-      curve: f(F.curve(N, curveW, curveH)),
-      layers: f(F.layers(N, obj * 0.7)),
-      wave: f(F.wave(N, tall ? viewW * 1.1 : fitW(10.5, 0.55))),
-      neural: f(F.neural(N, obj * 0.62)),
-      bag: f(F.bag(N, obj * 1.1)),
-      helix: f(F.helix(N)),
-      drum: f(F.drum(N, R, PANEL_H)),
-      dust: f(F.dust(N)),
-      y1: f(F.text(N, fitW(11.5), "2020", font)),
-      y2: f(F.text(N, fitW(getRtl() ? 11 : 11.5), getRtl() ? "الآن" : "NOW", font)),
-      line: f(F.baseline(N, lineW)),
-      portrait: f(por.pos, 1)
-    };
-    su.uSize.value = 0.088 * Math.sqrt(15000 / N) * (tall ? 0.78 : 1);
-  }
-
-  /* ---------------- choreography ----------------
-     كل مفتاح: [القسم، التقدّم داخله، القيمة...] */
-  const P = (s) => new Color(s);
-  const SCRIPT = [
-    // القسم، التقدّم، الخلفية، الوهج، لون السرب، لون ثانوي
-    ["hero", 0, "#170504", "#5a170b", "#ff4a22", "#ffb08a"],
-    ["hero", 0.66, "#2a0905", "#7a200e", "#ff4a22", "#ffd2b4"],
-    ["hero", 0.98, "#e63e18", "#ff6a3c", "#fff0df", "#5a2015"],
-    ["about", 0.03, "#eaddcb", "#fbf4e8", "#5a2015", "#ff4a22"],
-    ["about", 0.9, "#eaddcb", "#fbf4e8", "#5a2015", "#ff4a22"],
-    ["services", 0.02, "#f0401a", "#ff6a3c", "#fff0df", "#ffcfa6"],
-    ["services", 0.97, "#f0401a", "#ff6a3c", "#fff0df", "#ffcfa6"],
-    ["lab", 0.03, "#0d0b2e", "#2c2585", "#8f86ff", "#ff7a52"],
-    ["lab", 0.96, "#0d0b2e", "#2c2585", "#8f86ff", "#ff7a52"],
-    ["work", 0.05, "#0a0504", "#2b110a", "#ffb066", "#ff4a22"],
-    ["work", 1, "#0a0504", "#2b110a", "#ffb066", "#ff4a22"],
-    ["archive", 1, "#0a0504", "#1c0b07", "#ffb066", "#ff4a22"],
-    ["experience", 0.05, "#f2ae2e", "#ffcf6b", "#5a1a0c", "#8c3216"],
-    ["experience", 0.93, "#f2ae2e", "#ffcf6b", "#5a1a0c", "#8c3216"],
-    ["contact", 0.12, "#4a140a", "#8c2a14", "#ffb08a", "#ff4a22"],
-    ["contact", 0.85, "#4a140a", "#8c2a14", "#ffb08a", "#ff4a22"],
-    ["finale", 0.16, "#c9c9ca", "#e2e2e2", "#5a2015", "#ff4a22"]
-  ].map(([s, p, ...c]) => [s, p, ...c.map(P)]);
-
-  // x, y, z, هدف x, هدف y, ميلان
-  const CAM = [
-    ["hero", 0, 0, 0, 19, 0, 0, 0],
-    ["hero", 0.4, 1.4, -0.7, 15.5, 0, 0, -0.04],
-    ["hero", 1, 0, 0, 3, 0, 0, 0.22],
-    ["about", 0.06, 0, 0, 19, 0, 0, 0],
-    ["about", 0.36, -2.6, 0.6, 16, 0, 0, 0.03],
-    ["about", 0.5, 0, 0, 18, 0, 0, 0],
-    ["about", 0.7, 0, 0, 18, 0, 0, 0],
-    ["about", 0.98, 3, 1, 15, 0, 0, 0],
-    ["services", 0.06, 0, 0.8, 18, 0, 0, 0],
-    ["services", 1, 0, 0.8, 18, 0, 0, 0],
-    ["lab", 0.03, 0, 0, 18, 0, 0, 0],
-    ["lab", 0.97, 0, 0, 18, 0, 0, 0],
-    ["work", 0.02, 0, 17, 27, 0, -1, 0.1],
-    ["work", 0.18, 0, 7.5, 14, 0, -0.6, 0],
-    ["work", 0.3, 0, 0, 5.6, 0, 0, 0],
-    ["work", 0.94, 0, 0, 5.6, 0, 0, 0],
-    ["archive", 0, 0, -4, 18, 0, 0, 0],
-    ["archive", 1, 0, 3, 18, 0, 0, 0],
-    ["experience", 0.1, 0, 0, 18, 0, 0, 0],
-    ["experience", 0.95, 0, 0, 15, 0, 0, 0],
-    ["contact", 0.12, 0, 0, 18, 0, 0, 0],
-    ["finale", 0, 0, 0, 18, 0, 0, 0],
-    ["finale", 1, 0, 0, 17.2, 0, 0, 0]
-  ];
-
-  // متى يتحوّل السرب: من (قسم، تقدّم) إلى (قسم، تقدّم) => التشكيل التالي
-  const MORPH = [
-    ["hero", 0.5, "hero", 0.98, "burst"],
-    ["about", -0.12, "about", 0.12, "orbit"],
-    ["about", 0.36, "about", 0.5, "curve"],
-    ["about", 0.95, "services", 0.06, "layers"],
-    ["services", 0.21, "services", 0.31, "wave"],
-    ["services", 0.46, "services", 0.56, "neural"],
-    ["services", 0.71, "services", 0.81, "bag"],
-    ["services", 0.98, "lab", 0.06, "helix"],
-    ["lab", 0.97, "work", 0.06, "drum"],
-    ["work", 0.95, "work", 1.12, "dust"],
-    ["archive", 0.96, "experience", 0.12, "y1"],
-    ["experience", 0.44, "experience", 0.62, "y2"],
-    ["experience", 0.96, "contact", 0.14, "line"],
-    ["contact", 0.8, "finale", 0.34, "portrait"]
+  /* ---------- الإخراج: [القسم، التقدّم، ...] ---------- */
+  const C = (s) => new Color(s);
+  // الأساس، وهجان، إزاحة ألوان المعدن
+  const LIGHT = [
+    ["hero", 0, "#04050b", "#10204f", "#4a1408", 0.0],
+    ["about", 0.1, "#04060c", "#0b3a45", "#2a1258", 0.12],
+    ["services", 0.1, "#05050d", "#2b1466", "#4a1230", 0.3],
+    ["services", 0.9, "#04070c", "#0a3f3d", "#231a62", 0.55],
+    ["work", 0.1, "#04060d", "#0c3b47", "#371560", 0.72],
+    ["work", 0.55, "#05050c", "#4a1330", "#14306a", 1.0],
+    ["work", 1, "#04070b", "#0b4238", "#2a1a66", 1.25],
+    ["archive", 1, "#04060b", "#0d2347", "#1c1040", 1.4],
+    ["lab", 0.5, "#04050d", "#151f74", "#0b4a4a", 1.6],
+    ["experience", 0.3, "#06050b", "#451a10", "#2c1560", 1.8],
+    ["contact", 0.4, "#08050a", "#6a1d0c", "#2a1258", 2.0],
+    ["finale", 0.3, "#04060c", "#0d3b52", "#5a1a16", 2.12]
+  ].map(([s, p, a, b, c, h]) => [s, p, C(a), C(b), C(c), h]);
+  // موضع البرج أفقيًا (بالنسبة لجهة النص)، عمقه، سطوعه، ميلانه
+  const TOWER = [
+    ["hero", 0, 0, 0, 1, 0], ["hero", 1, 0, 1.5, 1, 0.1],
+    ["about", 0.12, 4.4, 1.5, 1, 0.12], ["about", 0.95, 4.4, 1.5, 1, 0.08],
+    ["services", 0.1, 4.5, 3, 1, -0.12], ["services", 0.92, 4.5, 3, 1, 0.14],
+    ["work", 0.05, 0, -0.5, 1, 0.05], ["work", 1, 0, -0.5, 1, -0.05],
+    ["archive", 0.1, 0, -9, 0.3, 0], ["archive", 0.95, 0, -9, 0.3, 0],
+    ["lab", 0.06, 0, -0.5, 1, 0.05], ["lab", 1, 0, -0.5, 1, -0.05],
+    ["experience", 0.15, 4.4, 2, 1, 0.12], ["experience", 0.9, 4.4, 2, 1, 0],
+    ["contact", 0.3, 5.4, 1, 0.8, -0.1], ["finale", 0.25, 4.3, -7, 0.22, 0]
   ];
 
   let map = {};
   const at = (s, p) => map[s].top + p * map[s].len;
   const prog = (s, y) => (y - map[s].top) / map[s].len;
-  function key2(list, y) {
+  const pair = (list, y) => {
     let i = 0;
     while (i < list.length - 1 && at(list[i + 1][0], list[i + 1][1]) <= y) i++;
     const a = list[i], b = list[Math.min(i + 1, list.length - 1)];
-    const ya = at(a[0], a[1]), yb = at(b[0], b[1]);
-    return [a, b, a === b ? 0 : ss(ya, yb, y)];
-  }
-  const track = (list, y) => { const [a, b, t] = key2(list, y); return a.slice(2).map((v, i) => lerp(v, b[i + 2], t)); };
+    return [a, b, a === b ? 0 : ss(at(a[0], a[1]), at(b[0], b[1]), y)];
+  };
 
-  /* pointer */
-  const ptr = new Vector2(0, 0), ptrS = new Vector2(0, 0), ndc = new Vector2(9, 9);
-  let pushT = 0, shockT = 1;
-  const ray = new Raycaster(), plane = new Plane(new Vector3(0, 0, 1), 0), hit = new Vector3();
-  let reelDrag = 0, reelVel = 0;
+  const ptr = new Vector2(), ptrS = new Vector2(), ndc = new Vector2(9, 9), ray = new Raycaster();
+  let hover = null, vel = 0, lastY = 0, slow = 0, frames = 0;
+
+  function setSize() {
+    renderer.setPixelRatio(dpr);
+    renderer.setSize(vw, vh, false);
+    composer.setPixelRatio(dpr);
+    composer.setSize(vw, vh);
+    back.setSize(Math.round(vw * dpr * 0.5), Math.round(vh * dpr * 0.5));
+    res.value.set(vw * dpr, vh * dpr);
+    dustU.uPx.value = vh * dpr * 0.055;
+  }
 
   const api = {
-    renderer,
-    get dragging() { return Math.abs(reelVel) > 0.0005; },
-    pointer(x, y, touch) {
-      ndc.set((x / vw) * 2 - 1, 1 - (y / vh) * 2);
-      if (!touch) ptr.copy(ndc);
-      pushT = 1;
-    },
-    drag(dx) { reelVel = dx * 0.0032; reelDrag += reelVel; },
-    nudge(n) { reelTarget = Math.round(reelDrag / RSTEP + n) * RSTEP; },
-    shock() {
-      ray.setFromCamera(ndc, camera);
-      if (ray.ray.intersectPlane(plane, hit)) su.uShockAt.value.copy(hit);
-      shockT = 0;
-    },
-    pick() {
-      ray.setFromCamera(ndc, camera);
-      if (phones.visible) {
-        const h = ray.intersectObjects(phones.children, true).find((o) => o.object.userData.lab !== undefined);
-        if (h) return { lab: h.object.userData.lab };
-      }
-      if (drum.visible && inside > 0.8) {
-        const h = ray.intersectObjects(drum.children, false).find((o) => o.distance > 5);
-        if (h) return { reel: h.object.userData.reel };
-      }
-      return null;
-    },
     setMap(m) { map = m; },
     rebuild: build,
     startMedia,
+    hold: (n, p) => clamp((p - 0.06) / 0.88) * n - 0.5,
+    cardY: (id, i) => { const d = deckList.find((q) => q.id === id); return at(id, 0.06 + ((i + 0.5) / d.cards.length) * 0.88); },
+    pointer(x, y, touch) { ndc.set((x / vw) * 2 - 1, 1 - (y / vh) * 2); if (!touch) ptr.copy(ndc); },
+    pick() {
+      ray.setFromCamera(ndc, camera);
+      const meshes = deckList.filter((d) => d.group.visible).flatMap((d) => d.cards.filter((c) => c.g.visible && c.u.uFocus.value > 0.5).map((c) => c.face));
+      const h = ray.intersectObjects(meshes, false)[0];
+      hover = h ? h.object : null;
+      return h ? h.object.userData : null;
+    },
     resize(w, h) {
       vw = w; vh = h;
       camera.aspect = w / h;
       tall = w / h < 0.85;
       viewW = 2 * 18 * Math.tan((FOV * Math.PI) / 360) * camera.aspect;
       camera.updateProjectionMatrix();
-      renderer.setPixelRatio(dpr);
-      renderer.setSize(w, h, false);
-      bgMat.uniforms.uAspect.value = camera.aspect;
+      bgU.uAspect.value = camera.aspect;
+      setSize();
     },
     async load() {
-      const t = await texture("assets/profile.jpeg");
-      su.uPhoto.value = t;
-      photoMat.uniforms.uMap.value = t;
+      const [hi, lo, ph] = await Promise.all([loadModel("assets/models/pablo-hi.bin"), loadModel("assets/models/pablo-lo.bin"), texture("assets/profile-cutout.webp")]);
+      hi.setAttribute("aK", new BufferAttribute(new Float32Array(hi.attributes.position.count), 1));
+      logo = new Mesh(hi, chrome());
+      const ig = new InstancedBufferGeometry();
+      ig.index = lo.index;
+      ig.setAttribute("position", lo.attributes.position);
+      ig.setAttribute("normal", lo.attributes.normal);
+      ks = new InstancedBufferAttribute(new Float32Array(WORDS), 1);
+      ig.setAttribute("aK", ks);
+      ig.instanceCount = WORDS;
+      tower = new Mesh(ig, chrome());
+      logo.frustumCulled = tower.frustumCulled = false;
+      pivot.add(logo, tower);
+      if (ph) phU.uMap.value = ph;
       build();
     },
-    frame,
-    bgCss: ""
+    frame
   };
-  let reelTarget = null, inside = 0, labI = -1, reelI = -1;
-  let slow = 0, frames = 0;
-  const cA = new Color(), look = new Vector3();
 
-  function frame(y, time, dt) {
-    /* جودة تتكيف مع الجهاز */
-    if (++frames > 40 && dt < 0.2) {
+  const RISE = 3.3, STEP = 1.12;
+  function frame(y, now, dt) {
+    if (++frames > 50 && dt < 0.2) {
       slow = lerp(slow, dt, 0.04);
-      if (slow > 1 / 38 && dpr > 0.8) { dpr = Math.max(0.8, dpr - 0.25); slow = 1 / 60; frames = 0; renderer.setPixelRatio(dpr); renderer.setSize(vw, vh, false); }
+      if (slow > 1 / 40 && dpr > 0.7) { dpr = Math.max(0.7, dpr - 0.2); slow = 1 / 60; frames = 0; setSize(); }
     }
+    time.value = now;
+    final.uniforms.uTime.value = now;
+    vel = lerp(vel, (y - lastY) / vh / Math.max(dt, 0.008), damp(6, dt));
+    lastY = y;
+    final.uniforms.uCA.value = Math.min(0.03, Math.abs(vel) * 0.012);
 
-    /* colour script */
-    const [a, b, t] = key2(SCRIPT, y);
-    const mixC = (i, out) => out.copy(a[i]).lerp(b[i], t);
-    mixC(2, su.uBg.value); mixC(3, bgMat.uniforms.uGlow.value); mixC(4, su.uTint.value); mixC(5, su.uTint2.value);
-    bgMat.uniforms.uBg.value.copy(su.uBg.value);
-    bgMat.uniforms.uTime.value = su.uTime.value = time;
-    api.bgCss = "#" + cA.copy(su.uBg.value).getHexString();
+    const [a, b, t] = pair(LIGHT, y);
+    bgU.uBg.value.copy(a[2]).lerp(b[2], t); bgU.uA.value.copy(a[3]).lerp(b[3], t); bgU.uB.value.copy(a[4]).lerp(b[4], t);
+    hue.value = lerp(a[5], b[5], t);
 
-    /* camera */
-    ptrS.lerp(ptr, 1 - Math.exp(-dt * 3));
-    const [cx, cy, cz, lx, ly, roll] = track(CAM, y);
-    const wq = prog("work", y);
-    const hp = prog("hero", y);
-    const calm = 1 - ss(0.2, 0.6, prog("finale", y)) * 0.7;
-    camera.position.set(cx + ptrS.x * 1.1 * calm, cy + ptrS.y * 0.7 * calm, cz);
-    look.set(lx, ly, lerp(Math.min(0, cz - 6), -R, ss(0.04, 0.16, wq) * (1 - ss(0.94, 1, wq))));
-    camera.up.set(Math.sin(roll), Math.cos(roll), 0);
-    camera.lookAt(look);
-    camera.updateMatrixWorld();
-
-    /* swarm */
-    let from = "logo", to = "logo", m = 0;
-    for (const [s0, p0, s1, p1, name] of MORPH) {
-      const y0 = at(s0, p0), y1 = at(s1, p1);
-      if (y < y0) break;
-      from = to; to = name; m = clamp((y - y0) / (y1 - y0));
-    }
-    if (m >= 1) from = to;
-    su.uA.value = forms[from].tex; su.uB.value = forms[to].tex;
-    su.uMix.value = m; su.uFlatA.value = forms[from].flat; su.uFlatB.value = forms[to].flat;
-    const weight = (n) => (from === to ? +(from === n) : (from === n ? 1 - ss(0, 1, m) : 0) + (to === n ? ss(0, 1, m) : 0));
-    su.uWave.value = weight("wave") * (tall ? 0.6 : 0.9);
-    su.uAppear.value = ss(0.22, 0.46, hp);
-    const fin = weight("portrait");
-    su.uPhotoAmt.value = ss(0.35, 0.95, fin);
-    su.uFogF.value = lerp(44, 60, weight("drum"));
-    const bright = weight("orbit") + weight("curve") + weight("y1") + weight("y2");
-    su.uUnlit.value = clamp(bright) * 0.45;
-
-    const dotY = 1.5;
-    const objW = weight("layers") + weight("neural") + weight("bag") + weight("wave");
     const side = getRtl() ? -1 : 1;
-    const ox = tall ? 0 : side * 4.5 * clamp(objW), oy = tall ? 1.9 * clamp(objW) : 0;
-    // المنحنى: تحت العنوان أولًا، ثم ينزاح جانبًا ليفسح للنص
-    const ab = prog("about", y), aside = ss(0.66, 0.74, ab), cw = weight("curve");
-    const cs = lerp(tall ? 0.95 : 0.88, tall ? 0.8 : 0.62, aside);
-    const cxo = tall ? 0 : side * 4.6 * aside, cyo = tall ? lerp(-0.6, 3, aside) : lerp(-1.1, 0, aside);
-    const years = weight("y1") + weight("y2");
-    const helixSpin = weight("helix") * prog("lab", y) * -4;
-    swarm.position.set(ox + cxo * cw, oy + cyo * cw + dotY * weight("orbit") + (tall ? 1.6 : 1.5) * years, 0);
-    swarm.scale.setScalar(lerp(1, cs, cw));
-    swarm.rotation.set(
-      weight("wave") * 0.62 + weight("bag") * 0.12,
-      Math.sin(time * 0.45) * (0.55 * (weight("neural") + weight("bag")) + 0.12 * weight("layers")) + weight("bag") * 0.45 + helixSpin * 0.25,
-      0
-    );
-    if (weight("drum")) swarm.rotation.y = drum.rotation.y * weight("drum");
+    const hp = prog("hero", y), fp = prog("finale", y);
+    ptrS.lerp(ptr, damp(2.6, dt));
+    const calm = 1 - ss(0.1, 0.5, fp) * 0.75;
+    camera.position.set(ptrS.x * 1.3 * calm, ptrS.y * 0.8 * calm, 18);
+    camera.lookAt(0, 0, 0);
 
-    pushT = Math.max(0, pushT - dt * 0.35);
-    ray.setFromCamera(ndc, camera);
-    if (ray.ray.intersectPlane(plane, hit)) {
-      hit.sub(swarm.position);
-      su.uPtr.value.lerp(hit, 1 - Math.exp(-dt * 9));
-    }
-    su.uPush.value = pushT * (1 - weight("drum")) * (1 - weight("helix")) * lerp(1, 0.55, fin) * (1 - photoMat.uniforms.uReveal.value);
-    shockT = Math.min(1, shockT + dt * 0.75);
-    su.uShock.value = shockT >= 1 ? 0 : shockT;
+    /* البرج: الشعار يلتف على نفسه ليصبح أول حلقة فيه */
+    const [ta, tb, tt] = pair(TOWER, y);
+    const T4 = [2, 3, 4, 5].map((i) => lerp(ta[i], tb[i], tt));
+    pivot.position.set(tall ? side * T4[0] * 0.18 : side * Math.min(T4[0], viewW * 0.24), 0, T4[1] - (tall && T4[0] ? 3 : 0));
+    pivot.rotation.z = T4[3];
+    dim.value = T4[2] * (tall ? lerp(1, Math.abs(T4[0]) > 1 ? 0.45 : 0.55, ss(0.5, 1, hp)) : 1);
+    const bend = ss(0.08, 0.78, hp);
+    const travel = Math.max(0, y - at("hero", 0.35)) / vh;
+    const climb = travel * 1.75;
+    const rot = now * 0.1 * bend + travel * 0.75;
+    logo.material.uniforms.uBend.value = bend;
+    logo.material.uniforms.uFlat.value = tall ? viewW * 0.88 : 10.2;
+    logo.material.uniforms.uShift.value = climb + (tall ? 1.5 : 1.5) * (1 - bend) + Math.sin(now * 0.6) * 0.06;
+    logo.material.uniforms.uRot.value = rot + (1 - bend) * ptrS.x * 0.16;
+    logo.rotation.x = -ptrS.y * 0.12 * (1 - bend);
+    logo.visible = climb < 13;
+    tower.material.uniforms.uRot.value = rot;
+    // يصعد البرج من الأسفل بعد أن تلتف الكلمة
+    tower.material.uniforms.uShift.value = climb - (1 - ss(0.3, 0.95, hp)) * 9;
+    const dy = ((ARC + GAP) * PITCH) / TAU;
+    const first = Math.min(-1, Math.floor((13 - climb) / dy));
+    for (let i = 0; i < WORDS; i++) ks.array[i] = first - i;
+    ks.needsUpdate = true;
+    tower.visible = hp > 0.25;
+    dustU.uT.value = travel * 1.75;
+    dustU.uX.value = pivot.position.x;
+    dustU.uOn.value = lerp(0.35, 0.9, ss(0.2, 0.9, hp)) * lerp(1, 0.5, ss(0, 0.4, fp));
 
-    /* solid mark */
-    const lift = (tall ? 1.2 : 1.35) * (1 - ss(0.3, 0.6, hp));
-    if (hp < 1) swarm.position.y += lift;
-    const k = logoW / MARK_W;
-    mark.visible = hp < 0.56;
-    if (mark.visible) {
-      mark.scale.setScalar(k);
-      mark.position.y = lift + Math.sin(time * 0.7) * 0.07;
-      mark.rotation.set(-ptrS.y * 0.16, ptrS.x * 0.3 + Math.sin(time * 0.35) * 0.1, 0);
-      swarm.rotation.copy(mark.rotation);
-      dissolve.value = ss(0.24, 0.5, hp);
-    }
-
-    /* the dot */
-    const ap = prog("about", y), cp = prog("contact", y), fp = prog("finale", y);
-    const homeS = (156 * k) * 0.98;
-    dots.forEach((d, i) => {
-      const [hx, hy] = d.userData.home;
-      d.scale.setScalar(homeS);
-      d.position.set(hx * k, hy * k + mark.position.y + Math.sin(time * 1.4 + i * 1.7) * 0.1, 0.12);
-      d.position.y -= mark.position.y;
-      d.position.applyEuler(mark.rotation);
-      d.position.y += mark.position.y;
-      d.rotation.set(0, Math.sin(time * 0.8 + i * 1.3) * 0.7, 0);
-      d.visible = hp < 0.5;
-    });
-    dots[0].scale.multiplyScalar(1 - ss(0.25, 0.42, hp));
-    // تغادر الكلمة وتكبر في المنتصف
-    const go = ss(0.3, 0.75, hp);
-    if (go > 0 && ap < 1.06) {
-      hero.visible = true;
-      const arrive = ss(-0.25, 0.1, ap);
-      hero.position.lerp(look.set(0, dotY * arrive, lerp(0, -9, go * (1 - arrive))), go);
-      const big = dotSize * 1.6;
-      hero.scale.setScalar(lerp(lerp(homeS, big * 0.8, go), big, arrive));
-      hero.rotation.y = lerp(hero.rotation.y, time * 0.5 + ap * 9, go);
-      // ثم تركب منحنى الحركة
-      const ride = ss(0.36, 0.48, ap);
-      if (ride > 0) {
-        const u = clamp((ap - 0.48) / 0.4);
-        look.set((u - 0.5) * curveW, (F.easeCurve(u) - 0.5) * curveH, 0.4);
-        look.multiplyScalar(cs); look.x += cxo; look.y += cyo;
-        hero.position.lerp(look, ride);
-        hero.scale.setScalar(lerp(hero.scale.x, cs * (0.95 * (curveW / 14) + 0.25), ride));
-        hero.rotation.y = lerp(hero.rotation.y % TAU, u * TAU * 2, ride);
+    /* الألواح */
+    let any = false;
+    deckList.forEach((d) => {
+      const p = prog(d.id, y), n = d.cards.length;
+      const vis = p > -0.12 && p < 1.12;
+      d.group.visible = vis;
+      if (!vis) {
+        if (d.cur !== -1) { d.cur = -1; onCard(d.id, -1); d.cards.forEach((c) => play(c, false)); }
+        return;
       }
-      const leave = ss(0.94, 1.06, ap);
-      hero.position.z += leave * 16;
-    } else if (cp > -0.3 && fp < 0.12) {
-      // تعود نقطةً في نهاية السطر
-      hero.visible = true;
-      const f = clamp((cp + 0.1) / 0.32);
-      const drop = f < 0.6 ? 1 - (f / 0.6) ** 2 : Math.abs(Math.sin(((f - 0.6) / 0.4) * Math.PI)) * 0.12 * (1 - f) * 2.5;
-      const size = tall ? 1.1 : 1.5;
-      hero.scale.setScalar(size * (1 - ss(-0.1, 0.1, fp)));
-      hero.position.set((getRtl() ? -1 : 1) * lineW * 0.5, size * 0.56 + drop * 11, 0.3);
-      hero.rotation.set(0, (1 - f) * 7 + Math.sin(time) * 0.35, 0);
-    } else if (hp > 0.5) hero.visible = false;
-
-    /* phones */
-    const lp = prog("lab", y);
-    const lin = ss(-0.12, 0.07, lp), lout = ss(0.95, 1.1, lp);
-    phones.visible = lp > -0.13 && lp < 1.1;
-    if (phones.visible) {
-      const raw = clamp((lp - 0.1) / 0.84) * lab.length - 0.5;
-      const base = Math.floor(raw), fr = raw - base;
-      const idx = clamp(base + ss(0.22, 0.78, fr), -0.6, lab.length - 1);
-      const s = tall ? Math.min(0.74, viewW / 7.2) : 1;
-      phones.scale.setScalar(s);
-      phones.position.set(tall ? 0 : side * 3.6, idx * RISE * s + (tall ? 0.95 : 0) - (1 - lin) * 16 + lout * 18, 0);
-      phones.rotation.y = -idx * STEP;
-      const n = clamp(Math.round(idx), 0, lab.length - 1);
-      phoneList.forEach((p, i) => {
-        const near = clamp(1 - Math.abs(idx - i));
-        p.g.rotation.y = i * STEP + (ptrS.x * 0.28 + side * 0.16) * near;
-        p.g.rotation.x = -ptrS.y * 0.16 * near;
-        p.screen.material.opacity = 1;
+      any = true;
+      const raw = api.hold(n, p), base = Math.floor(raw);
+      let idx = clamp(base + ss(0.2, 0.8, raw - base), 0, n - 1);
+      idx += -(1 - ss(-0.1, 0.05, p)) * 2.4 + ss(0.95, 1.1, p) * 2.4;
+      d.group.position.set(tall ? 0 : side * 0.55, tall ? 0.6 : 0.25, 0);
+      d.cards.forEach((c, i) => {
+        const o = i - idx, ang = o * STEP;
+        c.g.visible = Math.abs(o) < 3.2;
+        if (!c.g.visible) return play(c, false);
+        const near = clamp(1 - Math.abs(o));
+        c.g.position.set(Math.sin(ang) * CARD_R * (tall ? 0.7 : 1), -o * RISE * (tall ? 1.35 : 1) + Math.sin(now * 0.5 + i) * 0.05, Math.cos(ang) * CARD_R);
+        c.g.rotation.set(-ptrS.y * 0.1 * near + 0.03, ang * 0.92 + ptrS.x * 0.14 * near - side * 0.1 * near, side * 0.025 * near + clamp(vel * 0.03, -0.08, 0.08));
+        c.u.uFocus.value = lerp(c.u.uFocus.value, near > 0.55 ? 1 : 0.12, damp(5, dt));
+        c.u.uAlpha.value = ss(3.2, 2.2, Math.abs(o));
+        c.u.uHover.value = lerp(c.u.uHover.value, hover === c.face ? 1 : 0, damp(8, dt));
+        play(c, near > 0.35 || (!lite && Math.abs(o) < 1.3));
       });
-      const show = lp > 0.1 && lp < 0.97 ? n : -1;
-      if (show !== labI) onLab((labI = show));
-    } else if (labI !== -1) onLab((labI = -1));
+      const cur = p > 0.04 && p < 0.97 ? clamp(Math.round(idx), 0, n - 1) : -1;
+      if (cur !== d.cur) onCard(d.id, (d.cur = cur));
+    });
 
-    /* zoetrope */
-    const wp = prog("work", y);
-    drum.visible = wp > -0.2 && wp < 1.25;
-    if (drum.visible) {
-      inside = ss(0.22, 0.31, wp) * (1 - ss(0.93, 1, wp));
-      if (reelTarget !== null) {
-        reelDrag = lerp(reelDrag, reelTarget, 1 - Math.exp(-dt * 7));
-        if (Math.abs(reelDrag - reelTarget) < 0.002) reelTarget = null;
-      } else { reelVel *= Math.exp(-dt * 3.5); if (!api.held) reelDrag += reelVel * dt * 40; }
-      const scrollRot = ss(-0.1, 0.32, wp) * TAU + step01(clamp((wp - 0.33) / 0.58) * (COUNT - 1)) * RSTEP;
-      const rot = scrollRot + reelDrag;
-      drum.rotation.y = rot;
-      const front = ((Math.round(rot / RSTEP) % COUNT) + COUNT) % COUNT;
-      const vis = ss(-0.18, 0.02, wp) * (1 - ss(0.96, 1.2, wp));
-      panels.forEach((p, i) => {
-        let d = Math.abs((((i * RSTEP - rot) % TAU) + TAU) % TAU);
-        d = Math.min(d, TAU - d);
-        const foc = lerp(0.85, clamp(1.15 - d / (RSTEP * 1.15)), inside);
-        p.mat.uniforms.uFocus.value = lerp(p.mat.uniforms.uFocus.value, foc, 1 - Math.exp(-dt * 8));
-        p.mat.uniforms.uAlpha.value = vis;
-        p.m.visible = !!p.mat.uniforms.uMap.value;
-        playPanel(p, inside > 0.5 && d < RSTEP * (lite ? 0.8 : 1.6));
-      });
-      const show = inside > 0.7 ? front : -1;
-      if (show !== reelI) onReel((reelI = show));
-    } else {
-      inside = 0;
-      if (reelI !== -1) onReel((reelI = -1));
-      panels.forEach((p) => playPanel(p, false));
-    }
-
-    /* the photograph */
-    const rev = ss(0.36, 0.72, fp);
-    photoMat.uniforms.uReveal.value = rev;
+    /* الصورة */
+    const rev = ss(0.2, 0.72, fp);
+    phU.uReveal.value = rev;
     photo.visible = rev > 0;
-    bgMat.uniforms.uAt.value.set(lerp(0.5, 0.5 + photoBox.x / viewW, fin), 0.58);
+    photo.position.set(photoBox.x + ptrS.x * 0.12, photoBox.y - (1 - rev) * 0.5, 0.5);
 
-    renderer.render(scene, camera);
+    if (any) { renderer.setRenderTarget(back); renderer.render(scene, camera); renderer.setRenderTarget(null); }
+    composer.render(dt);
   }
-
   return api;
 }

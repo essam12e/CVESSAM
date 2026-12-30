@@ -73,35 +73,33 @@ function setLanguage(next) {
   store.set("portfolio-language", lang);
   renderLab();
   renderGrid();
-  setReel(reelI);
 }
 
-/* ---------- المختبر ---------- */
+/* ---------- المختبر والألواح ---------- */
 function renderLab() {
-  $("#labCards").replaceChildren(...labProjects.map((p) => el("article", { className: "lab-card before" },
-    el("h3", { textContent: p.name[lang] }),
-    el("p", { className: "body", textContent: p.desc[lang] }),
-    btn("a", t("visit"), { href: p.url, target: "_blank", rel: "noopener" })
-  )));
-  setLab(labI);
+  $("#labCards").replaceChildren(...labProjects.map((p) => {
+    const link = el("a", { className: "btn", href: p.url, target: "_blank", rel: "noopener" }, el("span", { textContent: t("visit") }));
+    return el("article", { className: "lab-card" }, el("h3", { textContent: p.name[lang] }), el("p", { textContent: p.desc[lang] }), link);
+  }));
+  setCard(deck.id, deck.i);
 }
-function btn(tag, label, props) {
-  const b = el(tag, { className: "btn", ...props }, el("span", { textContent: label }));
-  b.insertAdjacentHTML("beforeend", '<i class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></svg></i>');
-  return b;
+const deck = { id: "work", i: -1 };
+const deckItems = { work: reel, lab: labProjects };
+function setCard(id, i) {
+  if (i < 0 && deck.id !== id) return;
+  deck.id = id; deck.i = i;
+  $("#deckUi").classList.toggle("on", i >= 0);
+  if (i >= 0) {
+    $("#deckLabel").textContent = id === "lab" ? t("visit") : t("play");
+    $("#deckPrev").disabled = i === 0;
+    $("#deckNext").disabled = i === deckItems[id].length - 1;
+    $("#deckOpen").setAttribute("aria-label", `${$("#deckLabel").textContent}: ${(deckItems[id][i].title || deckItems[id][i].name)[lang]}`);
+  }
+  $$(".lab-card").forEach((c, j) => c.classList.toggle("on", id === "lab" && j === i));
 }
-let labI = -1, reelI = -1;
-function setLab(i) {
-  labI = i;
-  $$(".lab-card").forEach((c, j) => {
-    c.classList.toggle("on", j === i);
-    c.classList.toggle("before", i === -1 ? true : j > i);
-  });
-}
-function setReel(i) {
-  reelI = i;
-  $("#reelUi").classList.toggle("on", i >= 0);
-  if (i >= 0) $("#reelName").textContent = reel[i].title[lang];
+function openCard(id, i) {
+  if (id === "lab") open(labProjects[i].url, "_blank", "noopener");
+  else openBox(reel, i);
 }
 
 /* ---------- الأرشيف ---------- */
@@ -122,12 +120,13 @@ function renderGrid() {
   $("#more").hidden = shown >= list.length;
   $$("[data-count]").forEach((n) => (n.textContent = n.dataset.count === "all" ? works.length : works.filter((w) => w.category === n.dataset.count).length));
 }
-$$("#filters button").forEach((b) => b.addEventListener("click", () => {
-  filter = b.dataset.filter;
+function setFilter(f) {
+  filter = f;
   shown = PAGE;
-  $$("#filters button").forEach((o) => o.setAttribute("aria-pressed", o === b));
+  $$("#filters button").forEach((o) => o.setAttribute("aria-pressed", o.dataset.filter === f));
   renderGrid();
-}));
+}
+$$("#filters button").forEach((b) => b.addEventListener("click", () => setFilter(b.dataset.filter)));
 $("#more").addEventListener("click", () => { shown += PAGE; renderGrid(); });
 
 /* ---------- العارض ---------- */
@@ -199,7 +198,7 @@ $("#sound").addEventListener("click", (e) => {
   audio.on = on;
   audio.master.gain.setTargetAtTime(on ? 0.55 : 0, audio.ctx.currentTime, 0.5);
 });
-// نغمة قصيرة عند عبور كل نقطة على التايملاين
+// نغمة قصيرة عند دخول كل قسم
 function ping(i) {
   if (!audio?.on) return;
   const { ctx, delay, master } = audio, o = ctx.createOscillator(), g = ctx.createGain(), now = ctx.currentTime;
@@ -226,25 +225,29 @@ else start().catch((err) => { console.error(err); goStatic(); });
 
 async function start() {
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
-  const num = $("#ldNum");
+  const num = $("#ldNum"), ring = $("#ldRing");
   let pct = 0, target = 30;
-  const tick = setInterval(() => { pct += (target - pct) * 0.14; num.textContent = Math.round(pct); }, 30);
+  const show = (v) => { num.textContent = Math.round(v); ring.style.strokeDashoffset = 100 - v; };
+  const tick = setInterval(() => show((pct += (target - pct) * 0.14)), 30);
 
   const { createWorld } = await import("./world.js");
   target = 62;
   const touch = matchMedia("(pointer: coarse)").matches;
   const world = createWorld({
-    canvas: $("#stage"), lab: labProjects, reel, getRtl: () => root.dir === "rtl",
-    onLab: setLab, onReel: setReel, lite: touch || innerWidth < 800 || (navigator.hardwareConcurrency || 8) < 4
+    canvas: $("#stage"),
+    decks: [{ id: "work", items: reel, aspect: 9 / 16 }, { id: "lab", items: labProjects, aspect: 860 / 1864 }],
+    label: (it) => it.name ? { title: it.name[lang], tag: t("site") } : { title: it.title[lang], tag: t("motion") },
+    getRtl: () => root.dir === "rtl", onCard: setCard,
+    lite: touch || innerWidth < 800 || (navigator.hardwareConcurrency || 8) < 4
   });
   await Promise.race([
-    document.fonts.load('800 100px "Alexandria"', "الآن 2020 NOW"),
+    Promise.all([400, 700].map((w) => document.fonts.load(`${w} 100px "Alexandria"`, "بابلو Pablo 2027"))),
     new Promise((ok) => setTimeout(ok, 3000))
   ]).catch(() => {});
   target = 85;
 
-  const acts = $$("main > section").map((n) => ({ id: n.id, n, tone: n.dataset.tone, beats: $$(".beat", n).map((b) => ({ b, in: +b.dataset.in, out: +b.dataset.out })) }));
-  const keys = $$(".track a");
+  const acts = $$("main > section").map((n) => ({ id: n.id, n, beats: $$(".beat", n).map((b) => ({ b, in: +b.dataset.in, out: +b.dataset.out })) }));
+  const keys = $$(".nav a");
   let vh = innerHeight, total = 1, lastW = 0;
 
   function measure() {
@@ -255,8 +258,7 @@ async function start() {
       a.h = a.n.offsetHeight;
       map[a.id] = { top: a.top, len: Math.max(1, a.h - vh) };
     });
-    total = Math.max(1, document.documentElement.scrollHeight - innerHeight);
-    keys.forEach((k) => k.style.setProperty("--at", `${(Math.min(map[k.dataset.key].top / total, 1) * 100).toFixed(2)}%`));
+    total = Math.max(1, root.scrollHeight - innerHeight);
     world.setMap(map);
   }
   function resize() {
@@ -278,53 +280,50 @@ async function start() {
 
   lenis = new Lenis({ lerp: 0.085, wheelMultiplier: 0.9, autoRaf: false });
   lenis.stop();
+  const ease = (x) => (x < 0.5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2);
+  const go = (y, duration = 2.2) => lenis.scrollTo(y, { duration, easing: ease });
   const goto = (hash, now) => {
     const a = acts.find((x) => "#" + x.id === hash);
     if (!a) return false;
-    const y = a.id === "hero" ? 0 : a.id === "finale" ? total : a.top + (a.id === "archive" ? 0 : Math.max(0, a.h - vh) * ({ about: 0.05, work: 0.34, contact: 0.3 }[a.id] ?? 0.13));
-    lenis.scrollTo(y, now ? { immediate: true, force: true } : { duration: 2.4, easing: (x) => (x < 0.5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2) });
+    const y = a.id === "hero" ? 0 : a.id === "finale" ? total : a.id === "archive" ? a.top
+      : a.id === "work" || a.id === "lab" ? world.cardY(a.id, 0) : a.top + Math.max(0, a.h - vh) * ({ about: 0.4, contact: 0.4 }[a.id] ?? 0.1);
+    if (now) lenis.scrollTo(y, { immediate: true, force: true }); else go(y);
     return true;
   };
   document.addEventListener("click", (e) => {
     const a = e.target.closest('a[href^="#"]');
     if (a && goto(a.getAttribute("href"))) e.preventDefault();
   });
+  $$("[data-go]").forEach((b) => b.addEventListener("click", () => { setFilter(b.dataset.go); measure(); goto("#archive"); }));
+  const step = (d) => { const i = deck.i + d; if (deck.i >= 0 && i >= 0 && i < deckItems[deck.id].length) go(world.cardY(deck.id, i), 1.3); };
+  $("#deckPrev").addEventListener("click", () => step(-1));
+  $("#deckNext").addEventListener("click", () => step(1));
+  $("#deckOpen").addEventListener("click", () => deck.i >= 0 && openCard(deck.id, deck.i));
 
   /* المؤشر */
   const tip = $("#tip");
-  let held = false, moved = 0, px = 0;
-  const onUi = (n) => n.closest?.("a, button, .lightbox, .top, .timeline");
+  const onUi = (n) => n.closest?.("a, button, .lightbox, .top, .archive");
   addEventListener("pointermove", (e) => {
-    world.pointer(e.clientX, e.clientY, e.pointerType === "touch");
-    if (held) { const d = e.clientX - px; px = e.clientX; moved += Math.abs(d); world.drag(d); }
-    if (e.pointerType === "touch") return;
+    const mouse = e.pointerType !== "touch";
+    world.pointer(e.clientX, e.clientY, !mouse);
+    if (!mouse) return;
     const hit = !onUi(e.target) && world.pick();
-    tip.classList.toggle("on", !!hit && !held);
+    tip.classList.toggle("on", !!hit);
     if (hit) {
-      tip.textContent = hit.lab !== undefined ? t("open") : t("play");
+      tip.textContent = hit.deck === "lab" ? t("open") : t("play");
       tip.style.transform = `translate(${e.clientX + 18}px, ${e.clientY + 18}px)`;
     }
     document.body.style.cursor = hit ? "pointer" : "";
-    $("#drag").style.cursor = hit ? "pointer" : "";
   }, { passive: true });
-  $("#drag").addEventListener("pointerdown", (e) => { if (reelI < 0) return; held = world.held = true; moved = 0; px = e.clientX; });
-  ["pointerup", "pointercancel"].forEach((n) => addEventListener(n, () => { held = world.held = false; }));
-  addEventListener("pointerdown", (e) => world.pointer(e.clientX, e.clientY, e.pointerType === "touch"));
   addEventListener("click", (e) => {
     if (onUi(e.target) || !box.hidden) return;
-    if (moved > 8) { moved = 0; return; }
+    world.pointer(e.clientX, e.clientY, true);
     const hit = world.pick();
-    if (hit?.lab !== undefined) open(labProjects[hit.lab].url, "_blank", "noopener");
-    else if (hit?.reel !== undefined) openBox(reel, hit.reel);
-    else world.shock();
+    if (hit) openCard(hit.deck, hit.i);
   });
-  $("#reelPrev").addEventListener("click", () => world.nudge(-1));
-  $("#reelNext").addEventListener("click", () => world.nudge(1));
-  $("#reelOpen").addEventListener("click", () => reelI >= 0 && openBox(reel, reelI));
 
   /* الحلقة الرئيسية */
-  const tc = $("#tc"), head = $("#playhead");
-  let last = performance.now(), cur = "", shownTc = "", live = "";
+  let last = performance.now(), cur = "";
   function loop(now) {
     requestAnimationFrame(loop);
     const dt = Math.min(0.1, (now - last) / 1000);
@@ -333,7 +332,6 @@ async function start() {
     if (!box.hidden) return;
     const y = lenis.animatedScroll ?? scrollY;
     world.frame(y, now / 1000, dt);
-
     let act = acts[0];
     acts.forEach((a) => {
       if (a.top <= y + vh * 0.3) act = a;
@@ -346,32 +344,26 @@ async function start() {
     });
     if (act.id !== cur) {
       cur = act.id;
-      document.body.dataset.tone = act.tone;
       document.body.dataset.act = cur;
-      document.body.classList.toggle("at-hero", cur === "hero");
-      keys.forEach((k) => (k.dataset.key === cur ? k.setAttribute("aria-current", "true") : k.removeAttribute("aria-current")));
+      const key = cur === "services" || cur === "experience" ? "about" : cur === "archive" ? "work" : cur === "finale" ? "contact" : cur;
+      keys.forEach((k) => (k.dataset.key === key ? k.setAttribute("aria-current", "true") : k.removeAttribute("aria-current")));
       ping(acts.indexOf(act));
     }
-    if (world.bgCss !== live) root.style.setProperty("--live", (live = world.bgCss));
-    const p = Math.min(1, y / total);
-    head.style.setProperty("--p", p.toFixed(4));
-    const f = Math.round(p * 90 * 24), s = `${pad(Math.floor(f / 24))}:${pad(f % 24)}`;
-    if (s !== shownTc) tc.textContent = shownTc = s;
     if (audio?.on) audio.lp.frequency.setTargetAtTime(280 + Math.min(2200, Math.abs(lenis.velocity) * 45), audio.ctx.currentTime, 0.12);
   }
 
-  // أول إطار قبل فتح الستارة حتى تكون الشيدرات جاهزة
+  // أول إطار قبل إخفاء شاشة التحميل حتى تكون الشيدرات جاهزة
   scrollTo(0, 0);
   if (location.hash) goto(location.hash, true);
   world.frame(lenis.animatedScroll ?? 0, 0, 0.016);
   requestAnimationFrame(loop);
   await new Promise((ok) => setTimeout(ok, 500));
   clearInterval(tick);
-  num.textContent = 100;
+  show(100);
   const ld = $("#loader");
   ld.classList.add("open");
   lenis.start();
   world.startMedia();
-  setTimeout(() => ld.remove(), 1700);
+  setTimeout(() => ld.remove(), 1500);
   if (new URLSearchParams(location.search).has("debug")) window.__w = { world, lenis, acts, measure };
 }

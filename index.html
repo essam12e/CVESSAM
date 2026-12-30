@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>بابلو PABLO — موشن جرافيك وتصميم</title>
   <meta name="description" content="معرض أعمال بابلو: موشن جرافيك، تصميم جرافيك، هويات بصرية ومتاجر إلكترونية." />
-  <meta name="theme-color" content="#170504" />
+  <meta name="theme-color" content="#04050b" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="بابلو PABLO" />
   <meta property="og:locale" content="ar_AR" />
@@ -34,10 +34,10 @@
   <link rel="modulepreload" href="assets/vendor/three.bundle.min.js" />
   <script>document.documentElement.className = "js";</script>
 </head>
-<body data-tone="dark">
+<body>
   <div class="loader" id="loader" aria-hidden="true">
-    <div class="iris"></div>
-    <div class="ld"><i class="nuqta"></i><span id="ldNum">0</span></div>
+    <svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="92"/><circle id="ldRing" cx="100" cy="100" r="92" pathLength="100"/></svg>
+    <span id="ldNum">0</span>
   </div>
 
   <canvas id="stage" aria-hidden="true"></canvas>
@@ -45,49 +45,33 @@
 
   <header class="top">
     <a href="#hero" class="logo" aria-label="PABLO"></a>
+    <nav class="nav" aria-label="أقسام الموقع">
+      <a href="#work" data-key="work" data-i18n="nav.work">الأعمال</a>
+      <a href="#lab" data-key="lab" data-i18n="nav.lab">المختبر</a>
+      <a href="#about" data-key="about" data-i18n="nav.about">عني</a>
+      <a href="#contact" data-key="contact" data-i18n="nav.contact">تواصل</a>
+    </nav>
     <div class="top-actions">
       <button type="button" class="round" id="sound" aria-pressed="false" aria-label="الصوت"><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span></button>
       <button type="button" class="round" id="langToggle" aria-label="English">EN</button>
-      <a class="pill" href="https://wa.me/966531098278" target="_blank" rel="noreferrer"><span data-i18n="nav.hire">اطلب تصميمك</span></a>
     </div>
   </header>
 
-  <nav class="timeline" id="timeline" aria-label="أقسام الموقع">
-    <output class="tc" id="tc" aria-hidden="true">00:00</output>
-    <div class="track">
-      <a href="#about" data-key="about"><b></b><span data-i18n="nav.about">النقطة</span></a>
-      <a href="#services" data-key="services"><b></b><span data-i18n="nav.services">الخدمات</span></a>
-      <a href="#lab" data-key="lab"><b></b><span data-i18n="nav.lab">المختبر</span></a>
-      <a href="#work" data-key="work"><b></b><span data-i18n="nav.work">الأعمال</span></a>
-      <a href="#archive" data-key="archive"><b></b><span data-i18n="nav.archive">الأرشيف</span></a>
-      <a href="#experience" data-key="experience"><b></b><span data-i18n="nav.experience">الرحلة</span></a>
-      <a href="#contact" data-key="contact"><b></b><span data-i18n="nav.contact">تواصل</span></a>
-      <a href="#finale" data-key="finale"><b></b><span data-i18n="nav.finale">الختام</span></a>
-      <i class="head" id="playhead" aria-hidden="true"></i>
-    </div>
-  </nav>
-
   <main>
-    <section class="act" id="hero" data-tone="dark" style="--len: 330">
+    <section class="act" id="hero" style="--len: 300">
       <div class="pin">
-        <div class="beat low on" data-in="-1" data-out=".2">
+        <div class="beat low on" data-in="-1" data-out=".16">
           <h1 data-i18n="hero.name">عصام حمود عبده</h1>
           <p data-i18n="hero.line">مصمم جرافيك وموشن جرافيك، ومنشئ متاجر إلكترونية.</p>
-          <a class="cue" href="#about"><i class="nuqta"></i><span data-i18n="hero.cue">مرّر لتبدأ الحكاية</span></a>
+          <a class="cue" href="#about"><span data-i18n="hero.cue">مرّر للدخول</span></a>
         </div>
       </div>
     </section>
 
-    <section class="act" id="about" data-tone="light" style="--len: 620">
+    <section class="act" id="about" style="--len: 300">
       <div class="pin">
-        <h2 class="beat under huge" data-in=".03" data-out=".14" data-i18n="dot.a" data-split>كل شيء يبدأ بنقطة.</h2>
-        <p class="beat under huge" data-in=".17" data-out=".32" data-i18n="dot.b" data-split>الخطّاط يقيس بها حروفه.</p>
-        <div class="beat top-center" data-in=".46" data-out=".66">
-          <p class="big" data-i18n="dot.c" data-split>وأنا أثبّت بها الحركة.</p>
-          <p class="body" data-i18n="dot.d">في برامج الموشن اسمها Keyframe، وشكلها هو نفس معيّن الخطّاط.</p>
-        </div>
-        <div class="beat sheet" data-in=".72" data-out=".95">
-          <h3 class="big" data-i18n="about.title" data-split>أنا عصام، وتوقيعي بابلو.</h3>
+        <div class="beat sheet" data-in=".14" data-out=".9">
+          <h2 class="big" data-i18n="about.title" data-split>أنا عصام، وتوقيعي بابلو.</h2>
           <p class="body" data-i18n="about.text">مصمم جرافيك وموشن جرافيك متخصص في استخدام تقنيات الذكاء الاصطناعي. «بابلو» اسمي الحركي، وتحته أقدّم الهويات البصرية والموشن جرافيك وتجهيز المتاجر على سلة وزد بجودة تليق بعلامتك.</p>
           <dl class="facts">
             <div><dt data-i18n="stats.years">سنوات خبرة</dt><dd class="js-years">6</dd></div>
@@ -99,7 +83,7 @@
       </div>
     </section>
 
-    <section class="act" id="services" data-tone="fire" style="--len: 560">
+    <section class="act" id="services" style="--len: 560">
       <div class="pin">
         <h2 class="sr" data-i18n="nav.services">الخدمات</h2>
         <article class="beat side" data-in="0.02" data-out="0.22">
@@ -121,28 +105,20 @@
       </div>
     </section>
 
-    <section class="act" id="lab" data-tone="dark" style="--len: 760">
+    <section class="act" id="work" style="--len: 1150">
       <div class="pin">
-        <h2 class="beat lab-title" data-in=".0" data-out=".98" data-i18n="lab.title">منصات صنعتها من الفكرة للإطلاق</h2>
-        <div class="lab-cards" id="labCards"></div>
-      </div>
-    </section>
-
-    <section class="act" id="work" data-tone="dark" style="--len: 820">
-      <div class="pin" id="workPin">
-        <div class="drag" id="drag"></div>
-        <div class="beat mid" data-in="-.02" data-out=".17">
-          <h2 class="huge" data-i18n="work.title" data-split>الآن، أدِر البكرة.</h2>
-        </div>
-        <div class="reel-ui" id="reelUi">
-          <button class="round" type="button" id="reelPrev" aria-label="السابق"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
-          <button class="reel-name" type="button" id="reelOpen"><small data-i18n="work.play">تشغيل</small><strong id="reelName"></strong></button>
-          <button class="round" type="button" id="reelNext" aria-label="التالي"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
+        <h2 class="sr" data-i18n="nav.work">الأعمال</h2>
+        <div class="beat menu" data-in=".03" data-out=".97">
+          <p data-i18n="menu.title">عمّ تبحث؟</p>
+          <button type="button" data-go="motion" data-i18n="work.motion">موشن جرافيك</button>
+          <button type="button" data-go="image" data-i18n="work.image">تصاميم</button>
+          <button type="button" data-go="video" data-i18n="work.video">فيديو</button>
+          <button type="button" data-go="web" data-i18n="work.web">مواقع ومتاجر</button>
         </div>
       </div>
     </section>
 
-    <section class="archive" id="archive" data-tone="dark">
+    <section class="archive" id="archive">
       <h2 class="huge" data-i18n="archive.title">كل الأعمال</h2>
       <div class="filters" id="filters" role="group" aria-label="تصفية الأعمال">
         <button type="button" data-filter="all" aria-pressed="true"><span data-i18n="work.all">الكل</span> <em data-count="all"></em></button>
@@ -155,28 +131,36 @@
       <button class="btn" type="button" id="more"><span data-i18n="work.more">عرض المزيد</span><i class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg></i></button>
     </section>
 
-    <section class="act" id="experience" data-tone="light" style="--len: 420">
+    <section class="act" id="lab" style="--len: 760">
+      <div class="pin">
+        <h2 class="beat lab-title" data-in=".03" data-out=".97" data-i18n="lab.title">منصات صنعتها من الفكرة للإطلاق</h2>
+        <div class="lab-cards" id="labCards"></div>
+      </div>
+    </section>
+
+    <section class="act" id="experience" style="--len: 420">
       <div class="pin">
         <h2 class="sr" data-i18n="nav.experience">الرحلة</h2>
-        <div class="beat low wide" data-in=".12" data-out=".44">
+        <div class="beat side" data-in=".12" data-out=".44">
           <h3 class="big" data-i18n="exp.start">بداية العمل الحر</h3>
           <p class="body" data-i18n="exp.startBody">باسم بابلو: تصاميم جرافيكية لعدة عملاء، وفيديوهات موشن إعلانية، ومحتوى لمنصات التواصل.</p>
         </div>
-        <div class="beat low wide" data-in=".58" data-out=".95">
+        <div class="beat side" data-in=".58" data-out=".95">
           <h3 class="big" data-i18n="exp.role">مصمم جرافيك وموشن جرافيك</h3>
           <p class="body" data-i18n="exp.body">مع أدوات الذكاء الاصطناعي، وتصميم المواقع والمتاجر الإلكترونية. خرّيج جامعة صنعاء، قسم الحاسب الآلي، تخصص جرافكس.</p>
         </div>
       </div>
     </section>
 
-    <section class="act" id="contact" data-tone="dark" style="--len: 330">
+    <section class="act" id="contact" style="--len: 330">
       <div class="pin">
         <div class="beat contact" data-in=".12" data-out=".86">
-          <p class="body" data-i18n="contact.kicker">نقطة، ومن أول السطر.</p>
+          <p class="body" data-i18n="contact.kicker">عندك فكرة؟</p>
           <h2 class="huge" data-i18n="contact.title" data-split>لنصنع شيئًا مميزًا معًا</h2>
         </div>
         <div class="beat links" data-in=".2" data-out=".86">
           <a class="btn solid" href="https://wa.me/966531098278" target="_blank" rel="noreferrer"><span data-i18n="contact.wa">راسلني على واتساب</span><i class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></svg></i></a>
+          <i class="brk"></i>
           <a href="mailto:essamalhttami9@gmail.com">essamalhttami9@gmail.com</a>
           <a href="tel:+966531098278" dir="ltr">+966 53 109 8278</a>
           <a href="https://www.behance.net/Essam_ALhttami" target="_blank" rel="noreferrer">Behance</a>
@@ -185,19 +169,25 @@
       </div>
     </section>
 
-    <section class="act" id="finale" data-tone="light" style="--len: 420">
+    <section class="act" id="finale" style="--len: 420">
       <div class="pin">
-        <p class="beat big finale-line" data-in=".06" data-out=".3" data-i18n="finale.a" data-split>وخلف كل نقطة…</p>
-        <div class="beat signature" data-in=".62" data-out="9">
-          <p class="body" data-i18n="finale.b">الشخص الذي حرّكها.</p>
+        <p class="beat big finale-line" data-in=".06" data-out=".3" data-i18n="finale.a" data-split>وخلف كل هذا العمل…</p>
+        <div class="beat signature" data-in=".6" data-out="9">
+          <p class="body" data-i18n="finale.b">شخص واحد.</p>
           <h2 class="huge" data-i18n="hero.name" data-split>عصام حمود عبده</h2>
           <a class="btn solid" href="https://wa.me/966531098278" target="_blank" rel="noreferrer"><span data-i18n="nav.hire">اطلب تصميمك</span><i class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></svg></i></a>
         </div>
         <img class="photo" src="assets/profile.jpeg" alt="عصام حمود عبده" width="1024" height="1536" loading="lazy" />
-        <footer class="beat rights" data-in=".62" data-out="9"><p data-i18n="rights">© 2027 عصام حمود — جميع الحقوق محفوظة. يُحظر نسخ أو إعادة إنتاج التصميم أو المحتوى أو الأكواد أو الحركات الأصلية أو إعادة بناء الموقع كليًا أو جزئيًا دون إذن كتابي مسبق.</p></footer>
+        <footer class="beat rights" data-in=".6" data-out="9"><p data-i18n="rights">© 2027 عصام حمود — جميع الحقوق محفوظة. يُحظر نسخ أو إعادة إنتاج التصميم أو المحتوى أو الأكواد أو الحركات الأصلية أو إعادة بناء الموقع كليًا أو جزئيًا دون إذن كتابي مسبق.</p></footer>
       </div>
     </section>
   </main>
+
+  <div class="deck-ui" id="deckUi">
+    <button class="round" type="button" id="deckPrev" aria-label="السابق"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+    <button class="btn" type="button" id="deckOpen"><span id="deckLabel"></span><i class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></svg></i></button>
+    <button class="round" type="button" id="deckNext" aria-label="التالي"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
+  </div>
 
   <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-labelledby="lbTitle" hidden>
     <div class="lb-media" id="lbMedia"></div>
