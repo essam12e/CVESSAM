@@ -7,7 +7,7 @@ export const journey: { tag: string; title: L10n; text: L10n }[] = [
   {
     tag: "01",
     title: { ar: "تعلّم التصميم", en: "Learning design" },
-    text: { ar: "دبلوم تصميم جرافيك لمدة سنتين: اللون، الخط، والمساحة.", en: "A two-year graphic design diploma: colour, type and space." }
+    text: { ar: "أربع سنوات في جامعة صنعاء، قسم الحاسب الآلي تخصص جرافكس: اللون، الخط، والمساحة.", en: "Four years at Sana'a University, Computer Department, Graphics major: colour, type and space." }
   },
   {
     tag: "2020",

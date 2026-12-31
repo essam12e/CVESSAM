@@ -14,7 +14,7 @@ export const profile = {
     en: "Graphic Designer · Motion Designer · E-Commerce Designer · Creative Developer · Digital Product Creator"
   } as L10n,
   location: { ar: "جدة، المملكة العربية السعودية", en: "Jeddah, Saudi Arabia" } as L10n,
-  education: { ar: "دبلوم تصميم جرافيك (سنتين)", en: "Two-year diploma in Graphic Design" } as L10n,
+  education: { ar: "جامعة صنعاء — قسم الحاسب الآلي، تخصص جرافكس (4 سنوات)", en: "Sana'a University — Computer Department, Graphics major (4 years)" } as L10n,
   languages: { ar: "العربية، الإنجليزية", en: "Arabic, English" } as L10n,
   alias: { ar: "بابلو", en: "PABLO" } as L10n,
   photo: "/brand/profile.webp",

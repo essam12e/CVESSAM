@@ -11,5 +11,5 @@
 - Drive stays the host for videos: nothing was re-encoded or re-uploaded.
 
 ## Facts that need essam's confirmation
-- The CV PDF says Sana'a University / Sana'a and an older phone number; the brief says Jeddah, a two-year diploma and 5+ years. The site follows the brief. The CV PDF should be updated.
+- Education follows the CV essam uploaded on 31 Dec 2026 (Sana'a University, Computer Department, Graphics major, 4 years), as he asked. Location follows the brief (Jeddah).
 - Projects named in the brief without public info (HIFZ, WASLA, NITAAQ CLIPS, JRD LIGHT, NITAAQ umbrella) are not on the site yet: they need a status, a link and a screenshot.
