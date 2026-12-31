@@ -1741,7 +1741,14 @@ h2 {
   gap: 10px;
 }
 
+.footer-rights {
+  min-width: 0;
+  max-width: 72ch;
+  line-height: 1.7;
+}
+
 .footer-mark {
+  flex-shrink: 0;
   width: 30px;
   height: 24px;
   color: var(--accent);
@@ -1967,6 +1974,11 @@ h2 {
   .site-footer {
     flex-direction: column;
     align-items: center;
+  }
+
+  .footer-brand {
+    flex-direction: column;
+    text-align: center;
   }
 }
 

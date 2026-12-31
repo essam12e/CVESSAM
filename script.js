@@ -333,6 +333,7 @@ const translations = {
     "contact.sub": "عندك فكرة مشروع؟ أرسل لي رسالة وسأرد عليك في أقرب وقت.",
     "contact.phone": "الجوال",
     "contact.cv": "السيرة الذاتية",
+    "footer.rights": "© 2027 عصام حمود — جميع الحقوق محفوظة. يُحظر نسخ أو إعادة إنتاج التصميم أو المحتوى أو الأكواد أو الحركات الأصلية أو إعادة بناء الموقع كليًا أو جزئيًا دون إذن كتابي مسبق.",
     "footer.top": "العودة للأعلى ↑",
     rotator: ["هويات بصرية", "موشن جرافيك", "تصاميم سوشيال ميديا", "إعلانات بالذكاء الاصطناعي", "متاجر إلكترونية"]
   },
@@ -428,6 +429,7 @@ const translations = {
     "contact.sub": "Have a project in mind? Send me a message and I'll get back to you soon.",
     "contact.phone": "Phone",
     "contact.cv": "Resume",
+    "footer.rights": "© 2027 Essam Hamood — All rights reserved. Copying or reproducing the design, content, code or original animations, or rebuilding the site in whole or in part, is prohibited without prior written permission.",
     "footer.top": "Back to top ↑",
     rotator: ["visual identities", "motion graphics", "social media content", "AI-powered ads", "online stores"]
   }
@@ -482,7 +484,7 @@ $$(".js-age").forEach((el) => (el.textContent = computeAge(BIRTH_DATE)));
 $$(".js-years").forEach((el) => (el.dataset.countTo = el.textContent = counts.years));
 $$(".js-work-count").forEach((el) => (el.dataset.countTo = el.textContent = counts.works));
 $$(".js-motion-count").forEach((el) => (el.dataset.countTo = el.textContent = counts.motion));
-$("#year").textContent = new Date().getFullYear();
+
 
 /* ---------- Word splitting (keeps Arabic letters joined) ---------- */
 function splitWords(el) {
